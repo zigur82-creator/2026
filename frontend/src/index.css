@@ -1,0 +1,126 @@
+@import url('https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable.min.css');
+
+* {
+  box-sizing: border-box;
+}
+
+*:not(li, ol, ul) {
+  padding: 0;
+  margin: 0;
+}
+
+* {
+  overscroll-behavior: auto;
+}
+
+/* 스크롤바 완전히 숨기기 (스크롤 기능은 유지) */
+* {
+  scrollbar-width: none; /* Firefox */
+  -ms-overflow-style: none; /* IE and Edge */
+}
+
+*::-webkit-scrollbar {
+  display: none; /* Chrome, Safari, Opera */
+  width: 0;
+  height: 0;
+}
+
+:root {
+  /* 높이 계산 */
+  --full-height: calc(var(--vh, 1vh) * 100);
+  --content-height: calc(var(--full-height) - 64px);
+  --content-height-without-breadcrumb: var(--full-height);
+  --scroll-width: 4px;
+
+  /* 레이아웃 높이 토큰 */
+  --layout-header-height: 64px;
+  --layout-sider-width-collapsed: 64px;
+  --layout-sider-width-expanded: 256px;
+
+  /* 컨텐츠 영역 높이 */
+  --content-area-height: calc(var(--full-height) - var(--layout-header-height));
+  --content-area-height-with-breadcrumb: calc(var(--content-area-height) - 64px);
+
+  /* 폰트 */
+  --font-family: 'Pretendard Variable', 'Pretendard', 'SF Pro Text', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Segoe UI', 'Malgun Gothic', 'Noto Sans KR', sans-serif;
+
+  /* 간격 */
+  --spacing-xs: 4px;
+  --spacing-sm: 8px;
+  --spacing-md: 16px;
+  --spacing-lg: 24px;
+  --spacing-xl: 32px;
+  --spacing-xxl: 48px;
+
+  /* 폰트 사이즈 - Ant Design CSS 변수와 동일하게 */
+  --ant-font-size-xs: 12px;
+  --ant-font-size-sm: 14px;
+  --ant-font-size-md: 16px;
+  --ant-font-size-lg: 18px;
+  --ant-font-size-xl: 20px;
+  --ant-font-size-xxl: 24px;
+  
+  /* 호환성을 위한 별칭 */
+  --font-size-xs: var(--ant-font-size-xs);
+  --font-size-sm: var(--ant-font-size-sm);
+  --font-size-md: var(--ant-font-size-md);
+  --font-size-lg: var(--ant-font-size-lg);
+  --font-size-xl: var(--ant-font-size-xl);
+
+  /* 색상 */
+  --color-primary: #3F72F0;
+  --color-bg-layout: #2D3040;
+  --color-bg-container: #2D3040;
+  --color-bg-body: #f5f5f5;
+  --color-text: rgba(0, 0, 0, 0.85);
+  --color-text-secondary: rgba(0, 0, 0, 0.65);
+  --color-border: #d9d9d9;
+  --color-split: #e8e8e8;
+}
+
+html {
+  width: 100%;
+  height: 100%;
+  overflow: hidden; /* body 레벨 스크롤 방지 */
+}
+
+body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden; /* body 레벨 스크롤 방지 */
+  margin: 0;
+  min-width: 320px;
+  background-color: var(--color-bg-body);
+  font-family: var(--font-family);
+  line-height: 1.5715;
+  font-weight: 400;
+  font-size: 14px;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  user-select: none;
+  -webkit-user-select: none;
+  -moz-user-select: none;
+  -ms-user-select: none;
+}
+
+/* html 스크롤바도 숨김 */
+html {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+html::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+#root {
+  width: 100%;
+  height: 100vh;
+  overflow: hidden;
+}
+
+iframe {
+  border: none;
+}

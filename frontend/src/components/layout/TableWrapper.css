@@ -1,0 +1,186 @@
+/* 테이블 래퍼 - 공통 스타일 */
+.table-wrapper {
+  flex: 1;
+  overflow-y: auto;
+  overflow-x: auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  position: relative;
+  box-sizing: border-box;
+}
+
+/* InfiniteScroll 컴포넌트의 overflow 제거 (sticky header를 위해) */
+.table-wrapper .infinite-scroll-component,
+.table-wrapper .infinite-scroll-component__outerdiv {
+  overflow: visible !important;
+}
+
+/* DataTable 스크롤 설정 */
+.table-wrapper .data-table-container {
+  flex: 0 0 auto;
+  overflow: visible;
+  display: flex;
+  flex-direction: column;
+}
+
+.table-wrapper .data-table-wrapper {
+  flex: 0 0 auto;
+  overflow-x: auto;
+  overflow-y: visible;
+  box-sizing: border-box;
+  max-width: 100%;
+}
+
+/* 테이블 헤더 스타일 - grey 배경 및 세로 선 제거 */
+.table-wrapper .data-table thead {
+  background: #f5f5f5;
+}
+
+.table-wrapper .data-table thead tr {
+  height: 40px;
+}
+
+.table-wrapper .data-table thead th {
+  background-color: #f5f5f5 !important;
+  color: rgba(0, 0, 0, 0.85) !important;
+  border-bottom: 1px solid #d9d9d9;
+  border-left: none !important;
+  border-right: none !important;
+  height: 40px !important;
+  line-height: 40px !important;
+}
+
+.table-wrapper .data-table thead th:first-child {
+  border-left: none !important;
+}
+
+.table-wrapper .data-table thead th:last-child {
+  border-right: none !important;
+}
+
+.table-wrapper .data-table thead th.column-fixed {
+  background-color: #f5f5f5 !important;
+  border-left: none !important;
+  border-right: none !important;
+}
+
+.table-wrapper .data-table thead th.column-fixed-left,
+.table-wrapper .data-table thead th.column-fixed-right {
+  box-shadow: none !important;
+}
+
+.table-wrapper .data-table tbody td.column-fixed-left,
+.table-wrapper .data-table tbody td.column-fixed-right {
+  box-shadow: none !important;
+}
+
+.table-wrapper .data-table thead th.sortable:hover {
+  background: #e8e8e8 !important;
+}
+
+/* 정렬 아이콘 색상 조정 */
+.table-wrapper .data-table thead th .sort-icon-inactive {
+  border-color: transparent transparent rgba(0, 0, 0, 0.3) transparent;
+}
+
+.table-wrapper .data-table thead th .sort-icon-up.sort-icon-active {
+  border-color: transparent transparent rgba(0, 0, 0, 0.85) transparent;
+}
+
+.table-wrapper .data-table thead th .sort-icon-down.sort-icon-active {
+  border-color: rgba(0, 0, 0, 0.85) transparent transparent transparent;
+}
+
+/* 테이블 바디 스타일 - 세로 선 제거 및 행 높이 조정 */
+.table-wrapper .data-table tbody tr {
+  height: 60px !important;
+  min-height: 60px !important;
+  max-height: 60px !important;
+}
+
+.table-wrapper .data-table tbody tr:hover {
+  height: 60px !important;
+  min-height: 60px !important;
+  max-height: 60px !important;
+}
+
+.table-wrapper .data-table tbody tr.dense-row {
+  height: 60px !important;
+  min-height: 60px !important;
+  max-height: 60px !important;
+}
+
+.table-wrapper .data-table tbody tr.dense-row:hover {
+  height: 60px !important;
+  min-height: 60px !important;
+  max-height: 60px !important;
+}
+
+.table-wrapper .data-table tbody td {
+  border-left: none !important;
+  border-right: none !important;
+  border-bottom: 1px solid #f0f0f0 !important;
+  height: 60px !important;
+  min-height: 60px !important;
+  max-height: 60px !important;
+  line-height: 60px !important;
+}
+
+.table-wrapper .data-table tbody tr:hover td {
+  border-bottom: 1px solid #f0f0f0 !important;
+  height: 60px !important;
+  min-height: 60px !important;
+  max-height: 60px !important;
+  line-height: 60px !important;
+}
+
+.table-wrapper .data-table tbody tr.dense-row td {
+  border-bottom: 1px solid #f0f0f0 !important;
+  height: 60px !important;
+  min-height: 60px !important;
+  max-height: 60px !important;
+  line-height: 60px !important;
+}
+
+.table-wrapper .data-table tbody tr.dense-row:hover td {
+  border-bottom: 1px solid #f0f0f0 !important;
+  height: 60px !important;
+  min-height: 60px !important;
+  max-height: 60px !important;
+  line-height: 60px !important;
+}
+
+.table-wrapper .data-table tbody tr.expanded-row {
+  height: auto !important;
+  min-height: 60px !important;
+}
+
+.table-wrapper .data-table tbody tr.expanded-row td {
+  border-bottom: 1px solid #f0f0f0 !important;
+  height: auto !important;
+  min-height: 60px !important;
+  line-height: normal !important;
+}
+
+.table-wrapper .data-table tbody tr.expanded-row:hover td {
+  border-bottom: 1px solid #f0f0f0 !important;
+  height: auto !important;
+  min-height: 60px !important;
+  line-height: normal !important;
+}
+
+.table-wrapper .data-table tbody td.column-fixed {
+  border-left: none !important;
+  border-right: none !important;
+  border-bottom: 1px solid #f0f0f0 !important;
+}
+
+.table-wrapper .data-table tbody tr:hover td.column-fixed {
+  border-left: none !important;
+  border-right: none !important;
+  border-bottom: 1px solid #f0f0f0 !important;
+}
+
+
+

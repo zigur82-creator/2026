@@ -1,0 +1,2257 @@
+--- 페이지 1 ---
+                                                                    Ver 1.3
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+         OPEN           API       상품등록                  가이드               
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+
+--- 페이지 2 ---
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+    1.    Create         Product           Flow                           
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+        - 카테고리/물류센터API를이용하여상품등록                                           
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+
+--- 페이지 3 ---
+                                                                          
+                                                                          
+                                           1. Create Seller Product Flow  
+                                                                          
+   [ 상품    생성    Flow  ]                                                  
+                                                                          
+                                                                          
+                                                                          
+              상품    생성    시,  물류센터/카테고리            API를    통해             
+                                                                          
+                     관련    정보를     미리    확인해주세요!                          
+                                                                          
+                                                                          
+                                                                          
+        1   물류센터API를통해    출고지와반품지     코드를  생성해주세요.                        
+                         출고지/반품지생성API(이미생성했다면,출고지/반품지조회API에서해당코드확인)       
+                                                                          
+        2   카테고리  API를 통해 상품을  등록하고자  하는  카테고리  코드와  관련 필수  정보를  확인해주세요.  
+                                      카테고리조회API   카테고리메타정보조회API           
+                                  (또는전체카테고리엑셀파일로드를다                       
+                                      운하여확인가능)                            
+        3   그 외 배송비  타입, 가격, 상세 이미지등을    필요에  맞게  입력해주세요.                 
+                                                                          
+                                                                          
+                              기억해주세요!                                     
+                                                                          
+             상품  생성 API 호출  전문의  시작은   물류센터/카테고리     API 입니다.             
+                                                                          
+                                                                          
+                                                                          
+                        <[그림]상품 생성API 호출의 대략적인흐름>                         
+                물류센터  API                         카테고리  API               
+                                                                          
+                                                                          
+            출고지         반품지                 카테고리  메타정보조회   API 호출         
+          관련 API 호출   관련 API 호출                                           
+                                                                          
+                                                                          
+                                                                          
+                                           구   검                상         
+                                           매   색   고   구   인    품         
+                                           옵   옵   시   비   증    상         
+                                           션   션   정   서   정    태         
+                                           정   정   보   류   보    정         
+          출고지  정보     반품지  정보              보   보                보         
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                              상품정보      입력                                
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                             상품  생성   API 호출                              
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+
+--- 페이지 4 ---
+                                                                          
+                                                                          
+                                                1. Introduction & Contents
+                                                                          
+   [상품생성   시,카테고리/물류센터API를       이용하여입력하는부분       ]                       
+                                                                          
+                   : 카테고리API를참고하여입력              : 물류센터API를참고하여입력         
+                                                                          
+       {                                                                  
+       "displayCategoryCode": 56137,                                      
+       "sellerProductName": "등록상품명-발주서에서확인가능",                            
+       "vendorId": "A00012345",                                           
+       "saleStartedAt": "2017-11-30T00:00:00",                            
+       "saleEndedAt": "2099-01-01T23:59:59",                              
+       "displayProductName": 테스트브랜드솝베리클렌징오일",                             
+       "brand": ＂브랜드",                                                    
+       "generalProductName": "솝베리클렌징오일",                                  
+       "productGroup": "클렌징오일",                                           
+       "deliveryMethod": "SEQUENCIAL",                                    
+       "deliveryCompanyCode": "KGB",                                      
+       "deliveryChargeType": "FREE",                                      
+       "deliveryCharge": 0,                                               
+       "freeShipOverAmount": 0,                                           
+       "deliveryChargeOnReturn": 2500,                                    
+       "remoteAreaDeliverable": "N",                                      
+       "unionDeliveryType": "UNION_DELIVERY",                             
+       "returnCenterCode": "1000274592",                                  
+       "returnChargeName": "반품지_1",                                       
+       "companyContactNumber": "02-1234-5678",                            
+       "returnZipCode": "135-090",                                        
+       "returnAddress": "서울특별시강남구삼성동",                                    
+       "returnAddressDetail": 테스트주소지",                                    
+       "returnCharge": 2500,                                              
+       "returnChargeVendor": "N",                                         
+       "afterServiceInformation": "A/S안내1234-1234", 25                    
+       "afterServiceContactNumber": "1234-1234",                          
+       "outboundShippingPlaceCode": "74010",                              
+       "vendorUserId": "user001",                                         
+       "requested": false,                                                
+       "items": [                                                         
+        {                                                                 
+         "itemName": "200ml_1개",                                          
+         "originalPrice": 13000,                                          
+         "salePrice": 10000,                                              
+         "maximumBuyCount": "100",                                        
+         "maximumBuyForPerson": "0",                                      
+         "outboundShippingTimeDay": "1",                                  
+         "maximumBuyForPersonPeriod": "1",                                
+         "unitCount": 1,                                                  
+         "adultOnly": "EVERYONE",                                         
+         "taxType": "TAX",                                                
+         "parallelImported": "NOT_PARALLEL_IMPORTED",                     
+         "overseasPurchased": "NOT_OVERSEAS_PURCHASED",                   
+         "pccNeeded": "false",                                            
+         "externalVendorSku": "0001",                                     
+         "barcode": "",                                                   
+         "emptyBarcode": true,                                            
+         "emptyBarcodeReason": "상품확인불가_바코드없음사유",                          
+         "modelNo": "171717",                                             
+         "extraProperties": {                                             
+         "coupangSalePrice": 5000,                                        
+         "onlineSalePriceForBooks": 10000,                                
+         "transactionType": "manufacturer",                               
+         "businessType": "Beauty"                                         
+
+--- 페이지 5 ---
+                                                                          
+                                                                          
+                                                1. Introduction & Contents
+                                                                          
+   [상품생성   시,카테고리/물류센터API를       이용하여입력하는부분       ]                       
+                                                                          
+                   : 카테고리API를참고하여입력              : 물류센터API를참고하여입력         
+                                                                          
+       "certifications": [                                                
+         {                                                                
+          "certificationType": "NOT_REQUIRED",                            
+          "certificationCode": ""                                         
+         }                                                                
+         ],                                                               
+         "searchTags": [                                                  
+         "검색어1",                                                          
+         "검색어2"                                                           
+         ],                                                               
+         "images": [                                                      
+         {                                                                
+          "imageOrder": 0,                                                
+          "imageType": "REPRESENTATION",                                  
+          "vendorPath":                                                   
+       "http://image11.coupangcdn.com/image/product/image/vendoritem/2018/06/25/3719529368/27a6b898-ff3b-4a27-
+       b1e4-330a90c25e9c111.jpg"                                          
+         },                                                               
+         {                                                                
+          "imageOrder": 1,                                                
+          "imageType": "DETAIL",                                          
+          "vendorPath":                                                   
+       "http://image11.coupangcdn.com/image/product/image/vendoritem/2017/02/21/3000169918/34b79649-d625-4f49-
+       a260-b78bf7a573a8111.jpg"                                          
+         },                                                               
+         {                                                                
+          "imageOrder": 2,                                                
+          "imageType": "DETAIL",                                          
+          "vendorPath":                                                   
+       "http://image11.coupangcdn.com/image/product/image/vendoritem/2018/06/28/3000169918/5716aa61-70bd-47cd-
+       8f3d-f3d49e7f496d111.jpg"                                          
+         }                                                                
+         ],                                                               
+         "notices": [                                                     
+         {                                                                
+          "noticeCategoryName": "화장품",                                    
+          "noticeCategoryDetailName": "용량(중량)",                           
+          "content": "상세페이지참조"                                            
+         },                                                               
+         {                                                                
+          "noticeCategoryName": "화장품",                                    
+          "noticeCategoryDetailName": "제품주요사양",                           
+          "content": "상세페이지참조"                                            
+         },                                                               
+         {                                                                
+          "noticeCategoryName": "화장품",                                    
+          "noticeCategoryDetailName": "사용기한또는개봉후사용기간",                    
+          "content": "상세페이지참조"                                            
+         },                                                               
+         {                                                                
+          "noticeCategoryName": "화장품",                                    
+          "noticeCategoryDetailName": "사용방법",                             
+          "content": "상세페이지참조"                                            
+         },                                                               
+
+--- 페이지 6 ---
+                                                                          
+                                                                          
+                                                1. Introduction & Contents
+                                                                          
+   [상품생성   시,카테고리/물류센터API를       이용하여입력하는부분       ]                       
+                                                                          
+                   : 카테고리API를참고하여입력              : 물류센터API를참고하여입력         
+                                                                          
+       {                                                                  
+          "noticeCategoryName": "화장품",                                    
+          "noticeCategoryDetailName": "제조업자및제조판매업자",                      
+          "content": "상세페이지참조"                                            
+         },                                                               
+         {                                                                
+          "noticeCategoryName": "화장품",                                    
+          "noticeCategoryDetailName": "제조국",                              
+          "content": "상세페이지참조"                                            
+         },                                                               
+         {                                                                
+          "noticeCategoryName": "화장품",                                    
+          "noticeCategoryDetailName": "화장품법에따라기재, 표시하여야하는모든성분",           
+          "content": "상세페이지참조"                                            
+         },                                                               
+         {                                                                
+          "noticeCategoryName": "화장품",                                    
+          "noticeCategoryDetailName": "식품의약품안전처심사필유무",                    
+          "content": "상세페이지참조"                                            
+         },                                                               
+         {                                                                
+          "noticeCategoryName": "화장품",                                    
+          "noticeCategoryDetailName": "사용할때주의사항",                         
+          "content": "상세페이지참조"                                            
+         },                                                               
+         {                                                                
+          "noticeCategoryName": "화장품",                                    
+          "noticeCategoryDetailName": "품질보증기준",                           
+          "content": "제품이상시공정거래위원회고시소비자분쟁해결기준에의거보상합니다."                   
+         },                                                               
+         {                                                                
+          "noticeCategoryName": "화장품",                                    
+          "noticeCategoryDetailName": "소비자상담관련전화번호",                      
+          "content": "상세페이지참조"                                            
+         }                                                                
+         ],                                                               
+         "attributes": [                                                  
+         {                                                                
+          "attributeTypeName": "수량",                                      
+          "attributeValueName": "1개"                                      
+         },                                                               
+         {                                                                
+          "attributeTypeName": "개당용량",                                    
+          "attributeValueName": "200ml"                                   
+         }                                                                
+         ],                                                               
+         "contents": [                                                    
+         {                                                                
+          "contentsType": "TEXT",                                         
+          "contentDetails": [                                             
+          {                                                               
+           "content": "<html><div></div><div><img                         
+       src='http://image11.coupangcdn.com/image/product/content/vendorItem/2018/06/26/196713/738d905f-ed80-4fd8-
+       ad21-ed87b195a19e111.jpg' /><div></html>",                         
+           "detailType": "TEXT"                                           
+          }                                                               
+          ]                                                               
+         }                                                                
+         ],                                                               
+
+--- 페이지 7 ---
+                                                                          
+                                                                          
+                                                1. Introduction & Contents
+                                                                          
+   [상품생성   시,카테고리/물류센터API를       이용하여입력하는부분       ]                       
+                                                                          
+                   : 카테고리API를통해입력                : 물류센터API를통해입력           
+                                                                          
+                                                                          
+       "offerCondition": "NEW",                                           
+         "offerDescription": ""                                           
+        }                                                                 
+       ],                                                                 
+       "requiredDocuments": [                                             
+        {                                                                 
+         "templateName": "기타인증서류",                                        
+         "vendorDocumentPath":                                            
+       "http://image11.coupangcdn.com/image/product/content/vendorItem/2018/07/02/41579010/eebc0c30-8f35-4a51-
+       8ffd-808953414dc1111.jpg"                                          
+        }                                                                 
+       ],                                                                 
+       "extraInfoMessage": "",                                            
+       "manufacture": "아모레퍼시픽"                                            
+       }                                                                  
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+
+--- 페이지 8 ---
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+    2.    Parameter              Setting         Details                  
+                                                                          
+                                                                          
+         1) 기본정보    입력  – 상품명   &  카테고리    등                              
+                                                                          
+         2) 기본정보    입력  – 배송                                              
+                                                                          
+         3) 기본정보    입력  – 출고/반품지     & AS정보                               
+                                                                          
+         4) 아이템   정보  입력   – 가격/구매    조건  등                               
+                                                                          
+         5) 아이템   정보  입력   – 바코드   정보                                     
+                                                                          
+         6) 아이템   정보  입력   – 인증정보                                         
+         7) 인증정보    아이템   정보   입력  – 검색태그    및  대표이미지                     
+                                                                          
+         8) 아이템   정보  입력   – 고시정보                                         
+                                                                          
+         9) 아이템   정보  입력   – 옵션정보                                         
+                                                                          
+         10) 아이템   정보  입력   – 상세정보                                        
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+
+--- 페이지 9 ---
+                                                                          
+                                                                          
+                                                2. Introduction & Contents
+                                                                          
+    [ 2-1.  기본정보      입력    – 상품명      &  카테고리                            
+                                                                          
+    등   ]                                                                 
+                   : 카테고리 API를 참고하여입             : 물류센터 API를 참고하여 입       
+                   력                             력                        
+                                                                          
+                                                                          
+     {                                                                    
+                                                                          
+      "displayCategoryCode": 56137,                                       
+      "sellerProductName": "test_클렌징오일",                                  
+      "vendorId": "A00012345",                                             
+      "saleStartedAt": "2017-11-30T00:00:00",                             
+                                                                          
+      "saleEndedAt": "2099-01-01T23:59:59",                               
+      "displayProductName": ＂테스트브랜드솝베리 클렌징 오일",                           
+      "brand": ＂테스트브랜드",                                                  
+      "generalProductName": "솝베리클렌징오일",                                   
+                                                                          
+      "productGroup": "클렌징오일",                                            
+      "deliveryMethod": "SEQUENCIAL",                                     
+      "deliveryCompanyCode": "KGB",                                       
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+      1.displayCategoryCode(노출카테고리코드)                                     
+          상품을 등록하고자   하는 카테고리  ID를 입력해주세요. 해당  카테고리  코드는 카테고리  목록  조회     
+          또는, 쿠팡 Wing -> 상품관리 -> 상품등록 -> 엑셀 업로드 -> 전체 카테고리 정보 다운로드  를 통해  
+      확인                                                                  
+            **참고) 상품명을 입력하여  카테고리를  추천해주는  API - 32P 카테고리 추천 항목 참고        
+      2. sellerProductName(등록상품명)                                         
+          발주서에  사용되는  상품 명.                                               
+          (상품 생성 완료 시, 출력되는 ID. 변경되지 않는 ID 이며, 발주서에 노출되기때문에  상품을  묶어서  관  
+      리하는데  사용)                                                           
+                                                                          
+      3. vendorId (업체코드)                                                  
+          쿠팡 Wing 계정 생성 시, ‘A00******’의 형식으로 생성되는 업체코드. (Wing 로그인 시 확인 가능)
+                                                                          
+      4. saleStartedAt / saleEndedAt (판매/종료시작일시)                          
+          판매 시작과  종료를 원하는  ‘날짜/일/시/분’을 입력해주세요.                            
+                                                                          
+      5. displayProductName (노출상품명)- 선택입력                                 
+          실제 쿠팡 판매자  페이지에서  노출되는  상품명.                                    
+          Brand + generalProductName 과 동일하게 입력할 것을 권장 드립니다.               
+          미 입력 시, Brand + generalProductName 또는 sellerProductName으로 노출될 수 있습니다.
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+
+--- 페이지 10 ---
+                                                                          
+                                                                          
+                                                2. Introduction & Contents
+                                                                          
+    [ 2-1.  기본정보      입력    – 상품명      &  카테고리                            
+                                                                          
+    등   ]                                                                 
+                   : 카테고리 API를 참고하여입             : 물류센터 API를 참고하여 입       
+                   력                             력                        
+                                                                          
+     {                                                                    
+                                                                          
+      "displayCategoryCode": 56137,                                       
+      "sellerProductName": "test_클렌징오일",                                  
+      "vendorId": "A00012345",                                            
+      "saleStartedAt": "2017-11-30T00:00:00",                             
+                                                                          
+      "saleEndedAt": "2099-01-01T23:59:59",                               
+      "displayProductName": ＂테스트브랜드솝베리 클렌징 오일",                           
+      "brand": ＂테스트브랜드",                                                  
+      "generalProductName": "솝베리클렌징오일",                                   
+                                                                          
+      "productGroup": "클렌징오일",                                            
+      "deliveryMethod": "SEQUENCIAL",                                     
+      "deliveryCompanyCode": "KGB",                                       
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+      6. brand (브랜드)                                                      
+          한글 표기가  가능한 상품은  한글로  적어주는  것이 좋고, 띄어쓰기가  없어야 합니다.              
+                                                                          
+      7. generalProductName (제품명)- 선택입력                                   
+          한글 표기가  가능한 상품은  한글로  적어주는  것이 좋고, 띄어쓰기가  없어야 합니다.              
+                                                                          
+      8. productGroup (상품군)- 선택입력                                         
+          상품의 종류를  나타내는  명칭으로  노출카테고리의   최하위명  입력을  권장                    
+          만약, 제품명(generalProductName)과 중복될 경우, 입력 불필요                     
+                                                                          
+      9. deliveryMethod (배송방법)                                            
+          일반배송(SEQUENCIAL), 신선냉동(COLD_FRECH), 주문제작(MAKE_ORDER), 구매대행(AGENT_BUY),
+          설치배송  또는 판매자직접전달(VENDOR_DIRECT) 중 선택                            
+                                                                          
+     10. deliveryCompanyCode(택배사코드)                                       
+                                                                          
+          출고지사에서   사용하고자  하는  택배사 코드 선택, 자유롭게  선택 가능합니다.                  
+          만약, 도서산간  배송여부(remoteAreaDeliverable)를 ‘Y’로 등록한다면,              
+          출고지에  등록한  택배사만  사용 가능하니  출고지를  조회하여  설정된  택배사 정보를  확인해주세요.     
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+
+--- 페이지 11 ---
+                                                                          
+                                                                          
+                                                2. Introduction & Contents
+                                                                          
+    [ 2-2.  기본정보      입력    – 배송]                                         
+                                                                          
+                   : 카테고리 API를 참고하여입             : 물류센터 API를 참고하여 입       
+                   력                             력                        
+                                                                          
+                                                                          
+                                                                          
+     "deliveryChargeType": "FREE",                                        
+      "deliveryCharge": 0,                                                
+      "freeShipOverAmount": 0,                                            
+                                                                          
+      "deliveryChargeOnReturn": 2500,                                     
+      "remoteAreaDeliverable": "N",                                       
+      "unionDeliveryType": "UNION_DELIVERY",                              
+                                                                          
+      "returnCenterCode": "1000274592",                                   
+      "returnChargeName": "반품지_1",                                        
+      "companyContactNumber": "02-1234-5678",                             
+      "returnZipCode": "135-090",                                         
+      "returnAddress": "서울특별시강남구삼성동",                                     
+                                                                          
+      "returnAddressDetail": "333",                                       
+      "returnCharge": 2500,                                               
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+     11. deliveryChargeType(배송비 종류)                                       
+          배송비  설정 방식을  선택할 수 있습니다.  현재 설정 가능한  옵션은 다음과  같습니다.             
+                                                                          
+          **선택 가능한배송비옵션                                                   
+           FREE : 무료배송                                                    
+           NOT_FREE : 유료배송                                                
+           CHARGE_RECEIVED : 착불배송                                         
+           CONDITIONAL_FREE : 조건부 무료배송                                    
+                  -> [CONDITIONAL_FREE] 사용 시, 원하는 조건부 무료배송금액을별도로 설정할 수있습니다.
+     12. deliveryCharge(기본배송비)~ deliveryChargeOnReturn(초도반품배송비)           
+          해당항목은   배송비 종류를  어떻게  선택하느냐에  따라  입력하는  방법이 상이합니다.              
+          자세한  사항은  아래 내용을 참고해주세요.                                        
+                                                                          
+          **배송비 종류에  따른 배송비  설정 방법                                        
+                                                                          
+           deliveryCharge(기본배송비) =>유료/조건부무료 배송일 경우,기본적으로 부과되는 배송비         
+           freeShipOverAmount(조건부무료기준금액) => 조건부무료배송으로할 경우, 무료배송기준금액       
+           deliveryChargeOnReturn(초도반품배송비) =>무료배송 상품을 반품시,고객이지불해야할 배송비    
+           returnCharge(반품배송비)=>반품회수 시,편도 배송비                             
+      <무료배송설정시>                                                           
+     -초도반품배송비와,반품배송비금액을설정합니다.                                             
+     -기본배송비와조건부무료금액을0원으로설정해야합니다.                                          
+                                              <유료배송예제>                    
+     -반품시,고객에게청구되는배송비는"초도반품배송비+반품배송비"입니다.                                 
+                                              deliveryChargeType: "NOT_FREE",​
+     <유료배송설정시>                                deliveryCharge: 2500,​      
+     -기본배송비와반품배송비금액을설정합니다.                    freeShipOverAmount: 0,​     
+     -초도반품배송비와조건부무료금액을0원으로설정해야합니다.            deliveryChargeOnReturn:0,​  
+     -반품시,고객에게청구되는배송비는"기본배송비+반품배송비"입니다.       returnCharge:2500           
+
+--- 페이지 12 ---
+                                                                          
+                                                                          
+                                                2. Introduction & Contents
+                                                                          
+    [ 2-3.  기본정보      입력    – 출고/반품지         &  AS정보]                     
+                                                                          
+                   : 카테고리 API를 참고하여입             : 물류센터 API를 참고하여 입       
+                   력                             력                        
+                                                                          
+                                                                          
+                                                                          
+     "deliveryChargeType": "FREE",                                        
+      "deliveryCharge": 0,                                                
+      "freeShipOverAmount": 0,                                            
+      "deliveryChargeOnReturn": 2500,                                     
+                                                                          
+      "remoteAreaDeliverable": "N",                                       
+      "unionDeliveryType": "UNION_DELIVERY",                              
+      "returnCenterCode": "1000274592",                                   
+      "returnChargeName": "반품지_1",                                        
+                                                                          
+      "companyContactNumber": "02-1234-678",                              
+      "returnZipCode": "135-090",                                         
+      "returnAddress": "서울특별시강남구삼성동",                                     
+      "returnAddressDetail": "333",                                       
+                                                                          
+      "returnCharge": 2500,                                               
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+      13. unionDeliveryType(묶음 배송여부)                                      
+          묶음 배송 가능/불가능  상품으로  설정할  수 있습니다.                                
+          해당 파라미터  설정 외에도  묶음 배송을  하기위해서는   동일 셀러, 동일 출고지어야  합니다.         
+          ( 가능 – UNION_DELIVERY, 불가능 – NOT_UNION_DELIVERY)                
+                                                                          
+      14. returnCenterCode(반품지 센터코드)                                      
+          반품지 생성  후, 추출된 반품지 센터코드를   입력합니다. (반품지 생성  API 호출 후 응답값으로 코드 확  
+      인)                                                                  
+          만약 반품지  생성이 불가능하다면,  ’NO_RETURN_CENTERCODE’를 입력하여 직접 반품지를 등록합니  
+      1다5.. returnChargeName(반품지명)~ returnAddressDetail(반품지주소상세)          
+          사용하신  반품지로  등록된 정보를  입력해주세요.                                    
+          (해당 정보는 쿠팡 Wing 도는 반품지 조회를  통해 확인 가능합니다.)                       
+                                                                          
+      16. returnCharge(반품배송비)                                             
+          반품회수  시, 편도배송비로  최소 0원에서  최대 25만원까지  입력 가능합니다.                  
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+
+--- 페이지 13 ---
+                                                                          
+                                                                          
+                                                2. Introduction & Contents
+                                                                          
+    [ 2-3.  기본정보      입력    – 출고/반품지         &  AS정보]                     
+                                                                          
+                   : 카테고리 API를 참고하여입             : 물류센터 API를 참고하여 입       
+                   력                             력                        
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+     "returnChargeVendor": "N",                                           
+      "afterServiceInformation": "A/S안내 1544-1255",                       
+                                                                          
+      "afterServiceContactNumber": "1544-1255",                           
+      "outboundShippingPlaceCode": "74010",                               
+      "vendorUserId": "et5",                                              
+      "requested": false,                                                 
+                                                                          
+      "items": [                                                          
+       {                                                                  
+        "itemName": "200ml_1개",                                           
+        "originalPrice": 13000,                                           
+                                                                          
+        "salePrice": 10000,                                               
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+      13. returnChargeVendor (착불여부)                                       
+          착불 여부를  Y / N으로 입력할 수 있습니다. (착불을 선택하면 묶음  배송이 불가능합니다.)          
+                                                                          
+      14. afterServiceInformation(AS 서비스안내)                               
+          고객에게  안내할 A/S 메시지를 입력합니다.                                       
+                                                                          
+      15. afterServiceContactNumber(AS연락처)                                
+          고객에게  안내할  A/S 전화번호를 입력하세요.                                     
+                                                                          
+      16. outboundShippingPlaceCode (출고지주소코드)                             
+          묶음 배송  선택할 경우  필수, 출고지 조회 API를 통해 조회 가능.                        
+                                                                          
+      17. vendorUserId(쿠팡Wing ID)                                         
+          쿠팡 Wing 로그인 시 사용하는  ID                                          
+                                                                          
+      18. requested (자동 승인 요청 여부)                                         
+          상품 등록  시, 자동으로 판매승인요청을   진행할지  여부 선택                            
+                                                                          
+           - false : 작성 내용만 저장. (판매를 원할 시, 상품 승인요청 API 또는 wing에서 판매 요청을 진행 해
+      야 함)                                                                
+           - true : 저장 및 자동으로 판매 승인 요청                                    
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+
+--- 페이지 14 ---
+                                                                          
+                                                                          
+                                                2. Introduction & Contents
+                                                                          
+    [ 2-4.  아이템     정보    입력    – 가격/구매       조건    등]                    
+                                                                          
+                   : 카테고리 API를 참고하여입             : 물류센터 API를 참고하여 입       
+                   력                             력                        
+                                                                          
+                                                                          
+      "items": [                                                          
+       {                                                                  
+        "itemName": "200ml_1개",                                           
+        "originalPrice": 13000,                                           
+                                                                          
+        "salePrice": 10000,                                               
+        "maximumBuyCount": "100",                                         
+        "maximumBuyForPerson": "0",                                       
+        "outboundShippingTimeDay": "1",                                   
+                                                                          
+        "maximumBuyForPersonPeriod": "1",                                 
+        "unitCount": 1,                                                   
+        "adultOnly": "EVERYONE",                                          
+        "taxType": "TAX",                                                 
+                                                                          
+        "parallelImported": "NOT_PARALLEL_IMPORTED",                      
+        "overseasPurchased": "NOT_OVERSEAS_PURCHASED",                    
+        "pccNeeded": "false",                                             
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+      19. itemName(업체상품옵션명)                                               
+                                                                          
+          각각의 아이템에  중복되지  않게  입력, 사이트에 노출되는  옵션명이  아니며  구매옵션에  따라  변경될 수  
+      있음                                                                  
+      20. originalPrice (할인율 기준가)                                         
+          통상 Tag가격 또는 권장소비자가로   간주합니다.  할인율(%)표시를  위한 할인 전 가격.            
+          판매가격과  동일하게  입력 시 ‘쿠팡가’로 노출.                                    
+      21. salePrice (판매가격)                                                
+          고객에게  판매하고자   하는 가격                                             
+                                                                          
+      22. maximumBuyCount(판매가능수량)                                         
+          판매가능한   재고 수량을  입력                                              
+                                                                          
+      23. maximumBuyForPerson(인당최대구매수량)                                   
+          1인당 특정기간동안   구매가능한  최대  수량                                      
+                                                                          
+      24. outboundShippingTimeDay (기준출고일)                                 
+          주문일  이후 배송을  위한 출고예정일자를   ‘일’ 단위로 입력 (다음날(D+1) 출고일 경우 1입력)      
+                                                                          
+      25. unitCount (단위수량)                                                
+          입력불필요                                                           
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+
+--- 페이지 15 ---
+                                                                          
+                                                                          
+                                                2. Introduction & Contents
+                                                                          
+    [ 2-4.  아이템     정보    입력    – 가격/구매       조건    등]                    
+                                                                          
+                   : 카테고리 API를 참고하여입             : 물류센터 API를 참고하여 입       
+                   력                             력                        
+                                                                          
+                                                                          
+      "items": [                                                          
+       {                                                                  
+        "itemName": "200ml_1개",                                           
+        "originalPrice": 13000,                                           
+                                                                          
+        "salePrice": 10000,                                               
+        "maximumBuyCount": "100",                                         
+        "maximumBuyForPerson": "0",                                       
+        "outboundShippingTimeDay": "1",                                   
+                                                                          
+        "maximumBuyForPersonPeriod": "1",                                 
+        "unitCount": 1,                                                   
+        "adultOnly": "EVERYONE",                                          
+        "taxType": "TAX",                                                 
+        "parallelImported": "NOT_PARALLEL_IMPORTED",                      
+                                                                          
+        "overseasPurchased": "NOT_OVERSEAS_PURCHASED",                    
+        "pccNeeded": "false",                                             
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+      26. adultOnly (19세이상 성인상품여부)                                        
+                                                                          
+          - ADULT_ONLY : 19세이상 구입 가능 상품                                   
+          - EVERYONE : 전연령 구입 가능 상품 (기본값)                                 
+      27. taxType(과세여부)                                                   
+          - TAX : 과세                                                      
+          - FREE : 비과세                                                    
+                                                                          
+      28. parallelImported(병행수입여부)                                        
+          - PARALLEL_IMPORTED: 병행수입                                       
+          - NOT_ PARALLEL_IMPORTED : 병행수입 아님                              
+      29. overseasPurchased(해외구매대행여부)                                     
+          - OVERSEAS_PURCHASED : 구매대행                                     
+          - NOT_ OVERSEAS_PURCHASED : 구매대행 아님                             
+                                                                          
+      30. pccNeeded (PCC(개인통관부호)필수/비필수여부)                                 
+          해외 구매대행  상품일  경우 고객  PCC 필수/비필수 여부                              
+          필수로  선택할 경우, 개인통관부호를   입력해야만   해당 상품 구입 가능                      
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+
+--- 페이지 16 ---
+                                                                          
+                                                                          
+                                                2. Introduction & Contents
+                                                                          
+    [ 2-5.  아이템     정보    입력    – 바코드     정보]                             
+                                                                          
+                   : 카테고리 API를 참고하여입             : 물류센터 API를 참고하여 입       
+                   력                             력                        
+                                                                          
+                                                                          
+                                                                          
+     "externalVendorSku": "0001",                                         
+                                                                          
+        "barcode": "",                                                    
+        "emptyBarcode": true,                                             
+        "emptyBarcodeReason": "상품확인불가_바코드없음사유",                           
+                                                                          
+        "modelNo": "171717",                                              
+        "extraProperties": {                                              
+         "coupangSalePrice": 5000,                                        
+         "onlineSalePriceForBooks": 10000,                                
+         "transactionType": "manufacturer",                               
+                                                                          
+         "businessType": "Beauty"                                         
+        },                                                                
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+      31. externalVendorSku (판매자 상품코드)- 선택입력                              
+          업체가 관리용으로   사용하는  상품코드  값을 임의로  입력할 수 있으며, 입력값은  발주서  조회 API    
+      response 에 포함됨.                                                     
+                                                                          
+      32. barcode (바코드)- 선택입력                                             
+          상품에 부착된  유효한  표준상품  코드                                          
+                                                                          
+      33. emptyBarcode(바코드없음여부)- 선택입력                                     
+          바코드가  없을 경우, True로 설정                                           
+                                                                          
+      34. emptyBarcodeReason (바코드없음사유)- 선택입력                              
+          바코드 없음에  대한 사유 입력  (100자 제한)                                    
+                                                                          
+      35. modelNo (모델번호)- 선택입력                                            
+          바코드 없음에  대한 사유 입력  (100자 제한)                                    
+                                                                          
+      36. extraProperties (업체상품 옵션추가정보)) - 선택입력                           
+          일련의 메모  공간으로  상품관련  부가적인  정보를 입력할  수 있습니다.                      
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+
+--- 페이지 17 ---
+                                                                          
+                                                                          
+                                                2. Introduction & Contents
+                                                                          
+    [ 2-6.  아이템     정보    입력    – 인증정보]                                   
+                                                                          
+                   : 카테고리 API를 참고하여입             : 물류센터 API를 참고하여 입       
+                   력                             력                        
+     "certifications": [                                                  
+                                                                          
+         {                                                                
+          "certificationType": "NOT_REQUIRED",                            
+          "certificationCode": ""                                         
+         }                                                                
+                                                                          
+        ],                                                                
+        "searchTags": [                                                   
+         "검색어1",                                                          
+         "검색어2"                                                           
+                                                                          
+        ],                                                                
+                                                                          
+                                                                          
+                                                                          
+     37. certifications (상품인증정보)- 선택입력                                    
+         상품의  인증 정보를  입력합니다.  각 카테고리마다  입력할  수 있는 인증 정보는  ‘카테고리 메타정       
+     보 조회  API’를                                                          
+         통해  확인 가능합니다.                                                    
+                                                                          
+         ** 카테고리 메타 정보  조회 API 조회 시, 상품 인증정보 부분                           
+            "certifications": [                                           
+                {                                                         
+              "certificationType": "NOT_REQUIRED",                        
+              "name": "인증대상아님",                                           
+              "dataType": "NONE",                                         
+              "required": "OPTIONAL"                                      
+                 },                                                       
+               {                                                          
+              "certificationType": "PRESENTED_IN_DETAIL_PAGE",            
+              "name": "상세설명에표시",                                          
+              "dataType": "NONE",                                         
+              "required": "OPTIONAL"                                      
+                 },                                                       
+              …                                                           
+         ** certifications 하위 파라미터                                        
+           1) certificationType                                           
+             상기 카테고리  메타정보  조회 결과 중, certificationType에서 노출되는 값을 그대로 붙여   
+     넣습니다.                                                                
+             입력할  수 있는 다양한  인증정보  항목이 존재하므로,  메타정보  조회를  통해 확인하시기  바      
+     랍니다.                                                                 
+           2) certificationCode                                           
+             해당하는  코드가 있으면  입력합니다.  인증 대상이  아니거나, 상세설명에  표시되어  있는  경      
+     우 공백입니다.                                                             
+     ※ 입력 예시  - KC 인증관련 인증번호를 넣는  경우                                      
+     Certifications [                                                     
+        {                                                                 
+          "certificationType":"KC_KID_CERTIFICATION",                     
+          “certificationCode”:“200-2002-22”,                              
+         },                                                               
+
+--- 페이지 18 ---
+                                                                          
+                                                                          
+                                                2. Introduction & Contents
+                                                                          
+    [ 2-7.  아이템     정보    입력    – 검색태그      및   대표이미지]                    
+                                                                          
+                   : 카테고리 API를 참고하여입             : 물류센터 API를 참고하여 입       
+                   력                             력                        
+     "certifications": [                                                  
+                                                                          
+         {                                                                
+          "certificationType": "NOT_REQUIRED",                            
+          "certificationCode": ""                                         
+         }                                                                
+                                                                          
+        ],                                                                
+        "searchTags": [                                                   
+         "검색어1",                                                          
+         "검색어2"                                                           
+                                                                          
+        ],                                                                
+     "images": [                                                          
+         {                                                                
+          "imageOrder": 0,                                                
+                                                                          
+          "imageType": "REPRESENTATION",                                  
+          "vendorPath": "http://image11.coupangcdn.com/image/product/image/vendoritem/
+                  2018/06/25/3719529368/27a6b898-ff3b-4a27-b1e4-330a90c25e9c.jpg"
+      } ],                                                                
+                                                                          
+                                                                          
+                                                                          
+      38. searchTags (검색어) - 선택입력                                         
+                                                                          
+          고객이  상품을 찾을  때 사용할만한  키워드를  추가해주세요.                             
+          선택사항이지만,   상품의 노출  및 판매의 효율을  위해 가급적  정확한 값을 많이  입력해주세요.        
+      39. images (이미지목록)                                                  
+          상품의  인증 정보를  입력합니다.  각 카테고리마다  입력할  수 있는 인증 정보는  ‘카테고리 메타정보  조  
+      회 API’를                                                             
+          통해  확인 가능합니다.  REPRESENTATION로 설정된 이미지 1개를 꼭 필수로 등록해야 합니다.      
+                                                                          
+                                                                          
+                                                                          
+      .                                                                   
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+
+--- 페이지 19 ---
+                                                                          
+                                                                          
+                                                2. Introduction & Contents
+                                                                          
+    [ 2-7.  아이템     정보    입력    – 검색태그      및   대표이미지]                    
+                                                                          
+                   : 카테고리 API를 참고하여입             : 물류센터 API를 참고하여 입       
+                   력                             력                        
+     "certifications": [                                                  
+                                                                          
+         {                                                                
+          "certificationType": "NOT_REQUIRED",                            
+          "certificationCode": ""                                         
+         }                                                                
+                                                                          
+        ],                                                                
+        "searchTags": [                                                   
+         "검색어1",                                                          
+         "검색어2"                                                           
+                                                                          
+        ],                                                                
+     "images": [                                                          
+         {                                                                
+          "imageOrder": 0,                                                
+                                                                          
+          "imageType": "REPRESENTATION",                                  
+          "vendorPath": "http://image11.coupangcdn.com/image/product/image/vendoritem/
+                  2018/06/25/3719529368/27a6b898-ff3b-4a27-b1e4-330a90c25e9c.jpg"
+      } ],                                                                
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+      39. images (이미지목록)                                                  
+                                                                          
+       ** images 하위 파라미터                                                  
+            1) imageOrder ( 이미지 표시순서 )                                    
+              이미지의  순서를 0,1,2,3… 순으로 나타냅니다.                               
+            2) imageType (이미지 타입)                                         
+              대표이미지  타입을  나타냅니다. 3MB이하의  정사각형  이미지를  JPG, PNG로 등록할 수 있습니  
+      다.                                                                  
+              (최소 500 x 500 px, 최대 5000 x 5000 px)                        
+                                                                          
+              # 입력가능한  값                                                  
+                                                                          
+                (1) 필수                                                    
+                  REPRESENTATION : 정사각형 대표이미지                             
+                                                                          
+                (2) 선택                                                    
+                  DETAIL : 기타이미지 (최대 9개까지 등록 가능)                          
+                  USED_PRODUCT : 중고상태 이미지 ( 최대 4개까지 등록 가능 )               
+            3) cdnPath/ vendorPath (이미지 타입)                               
+              해당 이미지를  불러올 경로를  입력합니다.  cdnPath/ vendorPath 중 자유롭게 선택하여 입력합
+      니다.                                                                 
+              ( 2개 모두 입력 가능)                                              
+                                                                          
+              이미 쿠팡 CDN에 이미지가  등록 되어 있다면  cdnPath을 사용해주시고,                
+              자체 서버에 저장된  URL을 사용하시려면  vendorPath를 사용해주세요.                
+                                                                          
+
+--- 페이지 20 ---
+                                                                          
+                                                                          
+                                                2. Introduction & Contents
+                                                                          
+    [ 2-8.  아이템     정보    입력    – 고시정보]                                   
+                                                                          
+                   : 카테고리 API를 참고하여입             : 물류센터 API를 참고하여 입       
+                   력                             력                        
+      "notices": [                                                        
+                                                                          
+         {                                                                
+          "noticeCategoryName": "화장품",                                    
+          "noticeCategoryDetailName": "용량(중량)",                           
+          "content": "상세페이지 참조"                                           
+                                                                          
+         },                                                               
+         {                                                                
+          "noticeCategoryName": "화장품",                                    
+          "noticeCategoryDetailName": "제품주요사양",                           
+                                                                          
+          "content": "상세페이지 참조"                                           
+         },                                                               
+         {                                                                
+          "noticeCategoryName": "화장품",                                    
+                                                                          
+          "noticeCategoryDetailName": "사용기한또는개봉 후사용기간",                   
+          "content": "상세페이지 참조"                                           
+         },                                                               
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+      40. notices (상품고시정보목록)                                              
+                                                                          
+          카테고리  메타 정보 조회  API 또는 전체카테고리 리스트  Excel file을 통해, 필요한 고시정보 항목  
+          확인 및 선택 가능                                                      
+         ** noticeCategories 하위 파라미터                                      
+                                                                          
+               "noticeCategories": [                                      
+                {                                                         
+                 "noticeCategoryName": "자동차용품(자동차부품/기타자동차용품)",            
+                 "noticeCategoryDetailNames": [                           
+                 {                                                        
+                  "noticeCategoryDetailName": "품명및모델명(구분1)",              
+                  "required": "MANDATORY"                                 
+                 },                                                       
+                 …                                                        
+                 …                                                        
+                  "noticeCategoryName": "기타재화",                           
+                  "noticeCategoryDetailNames": [                          
+                 {                                                        
+                   "noticeCategoryDetailName": "품명및모델명(구분2)",             
+                   "required": "MANDATORY"                                
+                  },                                                      
+            1) noticeCategoryName (상품고시정보 카테고리명)                          
+              카테고리별  입력가능한  상품고시정보   카테고리  중 하나를  입력합니다.                  
+             카테고리  메타정보  조회 시, 위와 같이 2세트의(자동차용품,  기타 재화) 고시정보가   노출된다면    
+             편의에  따라 한 개의 noticeCategoryName를 선택하여 그대로 복사 & 붙여 넣어주세요.     
+                                                                          
+
+--- 페이지 21 ---
+                                                                          
+                                                                          
+                                                2. Introduction & Contents
+                                                                          
+    [ 2-8.  아이템     정보    입력    – 고시정보]                                   
+                                                                          
+                   : 카테고리 API를 참고하여입             : 물류센터 API를 참고하여 입       
+                   력                             력                        
+      "notices": [                                                        
+                                                                          
+         {                                                                
+          "noticeCategoryName": "화장품",                                    
+          "noticeCategoryDetailName": "용량(중량)",                           
+          "content": "상세페이지 참조"                                           
+                                                                          
+         },                                                               
+         {                                                                
+          "noticeCategoryName": "화장품",                                    
+          "noticeCategoryDetailName": "제품주요사양",                           
+                                                                          
+          "content": "상세페이지 참조"                                           
+         },                                                               
+         {                                                                
+          "noticeCategoryName": "화장품",                                    
+                                                                          
+          "noticeCategoryDetailName": "사용기한또는개봉 후사용기간",                   
+          "content": "상세페이지 참조"                                           
+         },                                                               
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+      40. notices (상품고시정보목록)                                              
+                                                                          
+       ** noticeCategories 하위 파라미터                                        
+                                                                          
+               "noticeCategories": [                                      
+                {                                                         
+                 "noticeCategoryName": "자동차용품(자동차부품/기타자동차용품)",            
+                 "noticeCategoryDetailNames": [                           
+                 {                                                        
+                  "noticeCategoryDetailName": "품명및모델명(구분1)",              
+                  "required": "MANDATORY"                                 
+                 },                                                       
+                 …                                                        
+                 …                                                        
+                  "noticeCategoryName": "기타재화",                           
+                  "noticeCategoryDetailNames": [                          
+                 {                                                        
+                   "noticeCategoryDetailName": "품명및모델명(구분2)",             
+                   "required": "MANDATORY"                                
+                  },                                                      
+            2) noticeCategoryDetailName                                   
+              noticeCategoryName 와 입력방법이 동일합니다.                           
+             만약, noticeCategoryName값으로 ‘기타 재화’를 선택했다면, noticeCategoryDetailName 값은
+             ‘품명 및 모델명(구분2)’를 사용해주세요.                                     
+            3) content                                                    
+              선택한 noticeCategoryName / noticeCategoryDetailName에 해당하는 상세 내용을 입력해주
+      세요.                                                                 
+              정보가 이미 상세  이미지 등에  표기되어  있다면 ‘상세 페이지 참조’ 등으로  기재하셔도  좋습니다.  
+
+--- 페이지 22 ---
+                                                                          
+                                                                          
+                                                2. Introduction & Contents
+                                                                          
+    [ 부록)    상품등록       API  – 고시    정보    (notices)  구성                  
+                                                                          
+    방법]                                                                   
+         카테고리   메타정보    조회 API             상품등록   API 고시 정보  구성           
+                                                                          
+                                                                          
+     "noticeCategories": [               "notices": [                     
+       {                                 {                                
+        "noticeCategoryName": "자동차용품(자동차부품/기타 자동차용품)", "noticeCategoryName": 기타 재화",
+        "noticeCategoryDetailNames": [    "noticeCategoryDetailName": "품명및 모델명",
+         {                                "content": "상세페이지 참조"           
+          "noticeCategoryDetailName": "품명 및 모델명", },                      
+          "required": "MANDATORY"        {                                
+         },                               "noticeCategoryName": "기타 재화",  
+         {                                "noticeCategoryDetailName": "인증사항",
+          "noticeCategoryDetailName": "출시년월", "content": "상세페이지 참조"       
+          "required": "MANDATORY"        },                               
+         },                              {                                
+         {                                "noticeCategoryName": "기타 재화",  
+          "noticeCategoryDetailName": "KC 인증 필유무", "noticeCategoryDetailName": "제조국(원산지)",
+          "required": "MANDATORY"         "content": "상세페이지 참조"           
+         },                              },                               
+         {                               {                                
+          "noticeCategoryDetailName": "제조자(수입자)", "noticeCategoryName": "기타재화",
+          "required": "MANDATORY"         "noticeCategoryDetailName": "제조자(수입자)",
+         },                               "content": "상세페이지 참조"           
+         {                               },                               
+          "noticeCategoryDetailName": "제조국", {                            
+          "required": "MANDATORY"         "noticeCategoryName": "기타 재화 ", 
+         },                               "noticeCategoryDetailName": "소비자상담관련전화번호",
+         {                                "content": "상세페이지 참조"           
+          "noticeCategoryDetailName": "크기", }                             
+          "required": "MANDATORY"        ],                               
+         },                                                               
+         {                                                                
+          "noticeCategoryDetailName": "적용차종",                             
+          "required": "MANDATORY"                                         
+         },                                                               
+         {                                                                
+          "noticeCategoryDetailName": "품질보증기준",                           
+          "required": "MANDATORY"                                         
+         },                                                               
+         {                                                                
+          "noticeCategoryDetailName": "A/S 책임자와 전화번호",                    
+          "required": "MANDATORY"                                         
+         }                                                                
+        ]                                                                 
+       },                                                                 
+       {                                                                  
+        "noticeCategoryName": "기타재화",                                     
+        "noticeCategoryDetailNames": [                                    
+         {                                                                
+          "noticeCategoryDetailName": "품명 및 모델명",                         
+          "required": "MANDATORY"                                         
+         },                                                               
+         {                                                                
+          "noticeCategoryDetailName": "인증사항",                             
+          "required": "MANDATORY"                                         
+         },                                                               
+         {                                                                
+          "noticeCategoryDetailName": "제조국(원산지)",                         
+          "required": "MANDATORY"                                         
+         },                          사용희망하는noticeCategoryName을선택하여고시정보구성! 
+         {                                   등록된문자그대로사용합니다.               
+          "noticeCategoryDetailName": "제조자(수입자)",                         
+                                          임의로변경하여사용시에러가발생합니다.             
+          "required": "MANDATORY"                                         
+         },                                                               
+         {                                                                
+          "noticeCategoryDetailName": "소비자상담 관련 전화번호", 만약 메타정보조회시,2개이상의고시정보묶음이노출된다면
+          "required": "MANDATORY"                                         
+                                        가장적합한항목을선택하여상품등록에사용해주세요.          
+         }                                                                
+        ]                                                                 
+       }                                                                  
+       ],                                                                 
+
+--- 페이지 23 ---
+                                                                          
+                                                                          
+                                                2. Introduction & Contents
+                                                                          
+    [ 2-9.  아이템     정보    입력    – 옵션정보]                                   
+                                                                          
+                   : 카테고리 API를 참고하여입             : 물류센터 API를 참고하여 입       
+                   력                             력                        
+      {                                                                   
+                                                                          
+          "noticeCategoryName": "화장품",                                    
+          "noticeCategoryDetailName": "소비자상담관련전화번호",                      
+          "content": "상세페이지 참조"                                           
+         }                                                                
+                                                                          
+        ],                                                                
+        "attributes": [                                                   
+         {                                                                
+          "attributeTypeName": "수량",                                      
+                                                                          
+          "attributeValueName": "1개"                                      
+         },                                                               
+         {                                                                
+          "attributeTypeName": "개당용량",                                    
+                                                                          
+          "attributeValueName": "200ml"                                   
+         }                                                                
+        ],                                                                
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+      41. attributes (옵션목록(속성))                                           
+          카테고리  메타 정보 조회  API 호출 시, 노출되는 attributes 하위 항목을 참고하여 입력합니다.    
+                                                                          
+          ** attributes 정보 입력 시 주의 사항                                     
+                                                                          
+            1) 한 개 이상 필수 등록이며(단일 상품은  예외), 입력을 원하지 않는 속성은  attributes 목록에서
+      제거하거나                                                               
+              attributeValueName을 “ ”로 입력하여 전송합니다.                        
+                                                                          
+            2) 카테고리 메타 정보 조회 API를 참고 했을 때, required가 MANDATORY(필수)인 항목은 필수
+      입력합니다.                                                              
+              또한, groupNumber가 1로 된 속성이 2개 존재할 때, 그 중 한 개는 반드시 입력합니다.     
+            3) exposed(구매옵션/검색옵션 구분), editable(수정 여부 구분) 값은 입력하지 않아도 무관합니다.
+                                                                          
+            4) 구매옵션 값을 중복으로  사용할 수 없습니다.                                  
+              만약, 두 개의 상품을 등록하는데,  유일한  구매옵션인  색상이  모두 ‘빨강’ 이라면 두 상품을 구   
+      분할                                                                  
+              없기 때문에  에러가  발생합니다.                                         
+                                                                          
+            5) 카테고리 메타 정보 조회 시, 매핑되어 있지  않은 옵션값을  임의로  만들어 등록하면  안됩니다.    
+              예를 들어, 해당 카테고리는   수량, 용량 속성만 입력가능하게   세팅되어  있는데, 임의로 ‘색상’ 을 
+      입력하면                                                                
+              안됩니다.                                                       
+           # attributes 파라미터구성에 관한 자세한사항은다음      슬라이드를참고해주세요              
+                                                                          
+                                                                          
+                                                                          
+
+--- 페이지 24 ---
+                                                                          
+                                                                          
+                                                2. Introduction & Contents
+                                                                          
+    [ 2-9.  아이템     정보    입력    – 옵션정보       ]                            
+                                                                          
+                                                                          
+                                                                          
+    [ Introduction    ]                                                   
+                                                                          
+      41. attributes(옵션목록(속성))                                            
+          카테고리  메타 정보 조회 API 호출 시, 노출되는 attributes 하위 항목을 참고하여 입력합니다.     
+                                                                          
+                                                                          
+         ** 카테고리 메타 정보 조회 시, attributes 부분                                
+                                       {                                  
+           ＂attributes": [                                                
+                                              "attributeTypeName": ”개당용량",
+            {                                                             
+                                              "dataType": "NUMBER",       
+             "attributeTypeName": "수량",                                   
+                                              "basicUnit": ”ml",          
+             "dataType": "NUMBER",                                        
+                                              "usableUnits": [            
+             "basicUnit": "개",                                            
+                                                 “cc”                     
+             "usableUnits": [],                                           
+                                                 “ml”                     
+             "required": ＂MANDATORY",                                     
+                                                 “L”                      
+             "groupNumber": "NONE",                                       
+                                                ],                        
+             "exposed": "EXPOSED"                                         
+                                              "required": "OPTIONAL",     
+             },                                                           
+                                              "groupNumber": ”1",         
+            {                                                             
+                                              "exposed": "EXPOSED"        
+             "attributeTypeName": "자동차거치용품거치대고정",                         
+                                             },                           
+             "dataType": "STRING",                                        
+                                            {                             
+             "basicUnit": "없음",                                           
+                                              "attributeTypeName": ＂개당중량",
+             "usableUnits": [],                                           
+                                              "dataType": "STRING",       
+             "required": "OPTIONAL",                                      
+                                              "basicUnit": "없음",          
+             "groupNumber": "NONE",                                       
+                                              "usableUnits": [            
+             "exposed": "NONE"                                            
+                                                 "mg",                    
+             },                                                           
+                                                 "g",                     
+                                                 "kg",                    
+                                                  "t",                    
+                                                 "oz",                    
+                                                  "lb"                    
+                                                ],                        
+                                              "required": "OPTIONAL",     
+                                              "groupNumber": ”1",         
+                                              "exposed": " EXPOSED "      
+                                              },                          
+                                             ]                            
+       1) attributeTypeName (옵션타입명)                                       
+              카테고리  메타 정보 API 조회 시, 노출되는 항목 중, 상품등록에 사용하고자  하는  옵션의       
+              attributeTypeName를 입력합니다. 만약, 위와 같이 노출되어 있다면 사용할 수 있는 건     
+              ‘수량’, ‘자동차거치용품 거치대고정’ 입니다.                                  
+       2) attributeValueName (옵션값)                                        
+             attributeValueName(옵션값)을 입력할 경우, attributeTypeName(옵션타입명)에 해당하는
+              단위와 함께 입력합니다.  (예시 : 200ml, 1L, 100Kg)                      
+
+--- 페이지 25 ---
+                                                                          
+                                                                          
+                                                2. Introduction & Contents
+                                                                          
+    [ 2-9.  아이템     정보    입력    – 옵션정보]                                   
+                                                                          
+                                                                          
+         카테고리   메타정보    조회 API             상품등록   API 고시 정보  구성           
+                                                                          
+                                                                          
+         ＂attributes": [               "attributes": [                    
+           {                                                              
+            "attributeTypeName": "수량",    {                               
+            "dataType": "NUMBER",          "attributeTypeName": "수량",     
+            "basicUnit": "개",                                             
+            "usableUnits": [],             "attributeValueName": "1개"     
+            "required": ＂MANDATORY",      },                              
+            "groupNumber": "NONE",                                        
+            "exposed": "EXPOSED"          {                               
+           },                              "attributeTypeName": "개당용량",   
+           {                                                              
+            "attributeTypeName": "자동차거치용품거치 "attributeValueName": "200ml" 
+     대고정",                                                                
+                                          }                               
+            "dataType": "STRING",                                         
+            "basicUnit": "없음",           ],                               
+            "usableUnits": [],                                            
+            "required": "OPTIONAL",                                       
+            "groupNumber": "NONE",                                        
+            "exposed": "NONE"                                             
+            },                                                            
+           {                                                              
+            "attributeTypeName": ”개당용량",                                  
+            "dataType": "NUMBER",                                         
+            "basicUnit": ”ml",                                            
+            "usableUnits": [                                              
+               “cc”                                                       
+               “ml”                                                       
+               “L”                                                        
+              ],                                                          
+            "required": "OPTIONAL",                                       
+            "groupNumber": ”1",                                           
+            "exposed": "EXPOSED"                                          
+           },                                                             
+           {                                                              
+            "attributeTypeName": ＂개당중량",                                  
+            "dataType": "STRING",                                         
+            "basicUnit": "없음",                                            
+            "usableUnits": [                                              
+               "mg",                                                      
+               "g",                                                       
+                "kg",                                                     
+                "t",                                                      
+                "oz",                                                     
+                "lb"                                                      
+               ],                                                         
+            "required": "OPTIONAL",                                       
+            "groupNumber": ”1",                                           
+            "exposed": " EXPOSED "                                        
+            },                                                            
+           ]                                                              
+
+--- 페이지 26 ---
+                                                                          
+                                                                          
+                                                2. Introduction & Contents
+                                                                          
+    [ 2-10.  아이템     정보    입력    – 상세정보]                                  
+                                                                          
+                   : 카테고리 API를 참고하여입             : 물류센터 API를 참고하여 입       
+                   력                             력                        
+     "contents": [                                                        
+                                                                          
+      {                                                                   
+       "contentsType": "TEXT",                                            
+       "contentDetails": [                                                
+        {                                                                 
+                                                                          
+         "content": "<html><div></div><div><imgsrc='http://image11.coupangcdn.com/image/product/content
+         /vendorItem/2018/06/26/196713/738d905f-ed80-4fd8-ad21-ed87b195a19e.jpg' /><div></html>",
+         "detailType": "TEXT"                                             
+        }                                                                 
+                                                                          
+       ]                                                                  
+      }                                                                   
+     ],                                                                   
+     "offerCondition": "NEW",                                             
+                                                                          
+     "offerDescription": ""                                               
+     }                                                                    
+     ],                                                                   
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+      42. contents (컨텐츠 목록)                                               
+                                                                          
+          상품 상세페이지를   구성하기  위한 파라미터                                       
+       ** contents하위 파라미터                                                 
+                                                                          
+            1) contentsType (컨텐츠 타입)                                      
+              해당값은  “TEXT”로 입력해주시길 바랍니다.                                  
+              API 상에서는 해당값만 사용하여도   이미지/텍스트  등 문제없이  입력 가능합니다.            
+                                                                          
+            2) content (내용)                                               
+              이미지 URL 또는 해당 상품을 안내할  설명을  기재해주세요.                         
+              해당 파라미터에  들어가는  값은 한 줄로  입력해주세요.  임의로 줄바꿈을  할 경우, 에러가 발생합   
+      니다.                                                                 
+            4) detailType (세부타입)                                          
+              해당값은  “TEXT”로 입력해주시길 바랍니다.                                  
+              API 상에서는 해당값만 사용하여도   이미지/텍스트  등 문제없이  입력 가능합니다.            
+                                                                          
+      43. offerCondition (상품상태)- 선택입력                                     
+           카테고리에  따라 리퍼/중고  상품 등을 입력할  수 있으며, 미 입력시 NEW(새 상품)으로  간주됩니다.   
+          상품 생성  후에는 offerCondition 을 변경할 수 없으니 신중히 등록해주세요.               
+                                                                          
+      44. offerDescription (중고상품 상세 설명) - 선택입력                            
+          중고 상품에  대한 설명을 700자 이내로 설명  (offerCondition를 중고로 등록할 경우만 기재)    
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+
+--- 페이지 27 ---
+                                                                          
+                                                                          
+                                                2. Introduction & Contents
+                                                                          
+    [ 2-10.  아이템     정보    입력    – 상세정보]                                  
+                                                                          
+                   : 카테고리 API를 참고하여입             : 물류센터 API를 참고하여 입       
+                   력                             력                        
+                                                                          
+                                                                          
+      "requiredDocuments": [                                              
+       {                                                                  
+        "templateName": "기타인증서류",                                         
+        "vendorDocumentPath": "http://image11.coupangcdn.com/image/product/content
+                                                                          
+                 /vendorItem/2018/07/02/41579010/eebc0c30-8f35-4a51-8ffd-808953414dc1.jpg"
+       }                                                                  
+      ],                                                                  
+      "extraInfoMessage": "",                                             
+                                                                          
+      "manufacture": "아모레퍼시픽"                                             
+     }                                                                    
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+      45. requiredDocuments (구비서류 목록) - 선택입력                              
+                                                                          
+          업체고유의  item 코드값을 임의로 세팅할  수 있으며, 입력 값은 발주서  조회 API response 에 포함됨.
+       ** requiredDocuments하위파라미터                                         
+                                                                          
+             "requiredDocumentNames": [                                   
+               {                                                          
+             "templateName": "기타인증서류",                                    
+              "required": "OPTIONAL"                                      
+               },                                                         
+               {                                                          
+             "templateName": "수입신고필증(병행수입 선택시)",                          
+             "required": "MANDATORY_PARALLEL_IMPORTED"                    
+               },                                                         
+               {                                                          
+             "templateName": "인보이스영수증(해외구매대행 선택시)",                       
+             "required": "MANDATORY_OVERSEAS_PURCHASED"                   
+               }                                                          
+               ],                                                         
+          1) templateName (구비서류 템플릿 명)                                    
+            카테고리  메타 정보  조회 API에서 확인 가능. 위와 같이 상황에 맞는(병행수입/구매대행)   템블릿    
+      선택                                                                  
+                                                                          
+          2) documentPath/vendorDocumentPath (내용)                         
+            documentPath (쿠팡 CDM)와 vendorDocumentPath 중 하나 필수             
+                                                                          
+                                                                          
+
+--- 페이지 28 ---
+                                                                          
+                                                                          
+                                                2. Introduction & Contents
+                                                                          
+    [ 2-10.  아이템     정보    입력    – 상세정보       ]                           
+                                                                          
+                   : 카테고리 API를 참고하여입             : 물류센터 API를 참고하여 입       
+                   력                             력                        
+                                                                          
+                                                                          
+      "requiredDocuments": [                                              
+       {                                                                  
+        "templateName": "기타인증서류",                                         
+        "vendorDocumentPath": "http://image11.coupangcdn.com/image/product/content
+                                                                          
+                 /vendorItem/2018/07/02/41579010/eebc0c30-8f35-4a51-8ffd-808953414dc1.jpg"
+       }                                                                  
+      ],                                                                  
+      "extraInfoMessage": "",                                             
+                                                                          
+      "manufacture": "아모레퍼시픽"                                             
+     }                                                                    
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+      46. extraInfoMessage (주문제작 안내메시지)- 선택입력                             
+          배송 방법을  ‘주문제작’으로  선택했을  경우, 고객에게 안내할  메시지를  입력                  
+                                                                          
+      47. manufacture(제조사)                                                
+          정확한  제조사를  기입할  수 없는 경우, [brand] 항목과 동일하게 입력 가능                 
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+
+--- 페이지 29 ---
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+    3.    FAQ                                                             
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+
+--- 페이지 30 ---
+                                                                          
+                                                                          
+                                                                  3.FAQ   
+                                                                          
+    [ 3-1.  FAQ  –  상품등록      시   발생할     수  있는    주요                     
+                                                                          
+    Error  ]                                                              
+       Q1. 상품등록 API를호출하였는데 "입력값에 오류가 있습니다." 라는 오류가발생합니다.                  
+       A1. 해당오류는 일반적으로문제가  있는 Line이 함께노출됩니다.                              
+          전송하신 JSON 전문중, 해당하는Line의 내용을 알맞게 수정해주세요.                        
+                                                                          
+                                                                          
+       Q2. "입력값에오류가 있습니다. line: 1" 라는 에러가 발생하는데 문제 원인을 못 찾겠습니다.           
+       A2. 입력하신 정보가 한 줄로 되어 있어서 정확한 오류 위치를 잡지 못하는 겁니다.                    
+          일반적으로는  수정이 필요한 Line의 번호가 정확히 노출됩니다.                            
+          JSON Viewer 등으로 사용하신 JSON을 알맞은 포멧으로 변경한뒤 통신 시도 부탁드립니다.          
+           ** 추천JSON Viewer : http://jsonviewer.stack.hu/                 
+      Q3. "올바른반품지 센터코드를 입력하세요." 라는에러가  발생합니다.                             
+                                                                          
+      A3. 출고지/반품지코드를  알맞게변경하셨나요?                                          
+          출고지/반품지조회  API를통해 해당 코드를 확인할 수 있습니다. 해당 값으로변경해주세요.              
+                                                                          
+      Q4. "java.lang.NullPointerException" 오류가 발생합니다.                     
+      A4. 사용하신 JSON 전문에오/탈자가 있는지 확인 부탁드립니다.                               
+         만약, 이슈확인에어려움을겪으신다면     우선은저희가제공중인JSON   예문을기반으로                  
+         내용작성  부탁드립니다.                                                    
+                                                                          
+       Q5. "입력된카테고리[**]의 상품필수 고지정보를 찾을 수 없습니다” 라는 에러가노출됩니다.               
+                                                                          
+       A5. 사용하신 고시정보에 문제가있습니다.                                            
+          해당상품  카테고리 메타정보를조회하신   뒤, 사용하신 고시정보가존재하는지                       
+          확인 부탁드리며, 누락이 있거나오탈자가  있는지확인  부탁드립니다.                           
+                                                                          
+      Q6. "[택배사 코드]를 확인해 주세요." 라는 에러가 노출됩니다.                              
+      A6. 도서산간 배송을 설정하셨나요? ( remoteAreaDeliverable => Y )                 
+         만약그렇다면,  출고지에 등록된  택배사만 입력 가능합니다.                                
+         (도서산간배송  설정하지  않을 경우 어떤택배사를선택해도무관)                               
+                                                                          
+      Q7. "카테고리의필수 속성이존재하지   않습니다.” 라는 에러가노출됩니다.                          
+                                                                          
+      A7. 속성(attributes)값 중, 필수로 입력해야할 항목을누락했습니다.                         
+         해당상품의카테고리를    '카테고리 메타정보 조회API'를 통해 확인하시어                        
+         필수로입력해야할   속성 값을넣어주세요.  (단위는 사용하지 않아도  무관)                       
+           #attributes 에서 꼭써야할항목                                          
+            1. 필수 구매옵션( EXPOSED - MANDATORY)                              
+            2. groupNumber 값이 존재하는건 중에 1개항목                               
+                                                                          
+       Q8. contentDetails>> content 파라미터 쪽에서 입력값에오류가있다고 계속 나옵니다.          
+       A8. 해당 파라미터에서 발생하는 오류는 '강제 줄바꿈' 대체로 때문에발생합니다.                      
+       아래예시와같이강제    줄구분된 내용을 한줄로붙여주세요.                                    
+                                                                          
+           ## 변경 사항 예시                                                    
+            변경 전:  "content": "<div> ~~                                   
+                         <P align=center ~                                
+                         <P align=center ~</div>"                         
+           변경 후 : "content": "<div> ~~ <P align=center ~ <P align=center ~</div>"
+                                                                          
+                                                                          
+                                                                          
+
+--- 페이지 31 ---
+                                                                          
+                                                                          
+                                                                  3.FAQ   
+                                                                          
+    [ 3-1.  FAQ  –  상품등록      시   발생할     수  있는    주요                     
+                                                                          
+    Error  ]                                                              
+       Q9. 쿠팡의 규칙에맞추어 구매옵션을 등록하기가어렵습니다.                                   
+                                                                          
+       A9. 쿠팡 정책에 맞춰입력이가능하다면최대한   입력 부탁드리며, 부득이한사유로  옵션정책을  맞추기어려울   경    
+       우,                                                                 
+          아래와 같은 대안을 제안드립니다.                                              
+          1.옵션 없이 단일상품 등록이 가능한 카테고리인지확인합니다.                               
+           옵션이여러개존재하지    않는 상품에 한하여 일부카테고리에서는   attributes 항목없이 등록가능합니다.  
+           카테고리  메타 정보 조회 API를 사용하여 isAllowSingleItem (단일상품 등록 가능 여부)를    
+           확인해주시기바랍니다.   단일상품 등록가능  여부가true인 경우, 옵션 없이 상품 등록이가능합니다.       
+               “isAllowSingleItem”: true,                                 
+                                                                          
+           상품 생성 시attributes 항목을 입력하지 않고 등록하실 수 있습니다.                     
+           단, false인 경우에는 옵션(attributes)을 입력해야등록이가능합니다.                   
+                                                                          
+          2.옵션을 등록해야하는경우,  구매옵션 중 필수인지 비필수인지  확인합니다.                      
+           구매옵션이2개  존재하더라도,  OPTIONAL(비필수)인 경우에는입력하지 않아도 무방합니다.           
+                                                                          
+           “attributes”: [                                                
+              {                                                           
+               “attributeTypeName”: “색상“,                                 
+               “dataType”: “STRING”,                                      
+               “basicUnit”: “없음“,                                         
+               “usableUnits”: [],                                         
+               “required”: “MANDATORY”, //필수                              
+               “groupNumber”: “NONE”,                                     
+               “exposed”: “EXPOSED” //구매옵션                                
+              },                                                          
+                 {                                                        
+               “attributeTypeName”: “주얼리사이즈“,                             
+               “dataType”: “STRING”,                                      
+               “basicUnit”: “없음“,                                         
+               “usableUnits”: [],                                         
+               “required”: “OPTIONAL”, //비필수                              
+               “groupNumber”: “NONE”,                                     
+               “exposed”: “EXPOSED” //구매옵션                                
+              },                                                          
+                 {                                                        
+               “attributeTypeName”: “쥬얼리소재“,                              
+               “dataType”: “STRING”,                                      
+               “basicUnit”: “없음“,                                         
+               “usableUnits”: [],                                         
+               “required”: “OPTIONAL”, //비필수                              
+               “groupNumber”: “NONE”,                                     
+               “exposed”: “NONE” //검색옵션 },                                
+           위의예시에서  ‘색상‘은 구매옵션이면서 ‘필수‘이기때문에입력해야합니다.                        
+       ‘.  주얼리사이즈‘는  구매옵션이지만‘비필수‘이기때문에   입력하지않아도됩니다.                      
+           따라서 색상 옵션만 입력하여 등록하실  수 있습니다.                                  
+          3. 정확한 값을입력하기어려운경우,  고객구매에  허들이 되지 않는 단어로 일괄 등록한다.              
+           위의예시에서   정확한색상값을   입력하시기 어려운상품은‘단일색상‘,  ‘단일상품’등과 같은단어를         
+           넣어 등록하시는  경우가많습니다.                                             
+           모델명이나수량   등이 필수구매옵션인경우에도    ‘단일상품’, ‘1개’와 같이 고객 구매에 영향이없는      
+           단어로 채워서 보내주시는  경우가 많습니다. 필수인구매  옵션은 “attributeTypeName(옵션명)“을 반드시
+           등록해야하지만,  “attributeValueName”(옵션 값)은업체의 환경에맞게유연하게등록하실수있습니다.   
+
+--- 페이지 32 ---
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+    4.    (부록)         카테고리               추천         API      안내          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+
+--- 페이지 33 ---
+                                                                          
+                                                                          
+                                                2. Introduction & Contents
+                                                                          
+    [ 2-2.  기본정보      입력    – 배송]                                         
+                                                                          
+                   : 카테고리 API를 참고하여입             : 물류센터 API를 참고하여 입       
+                   력                             력                        
+                                                                          
+                                                                          
+                                                                          
+     "deliveryChargeType": "FREE",                                        
+      "deliveryCharge": 0,                                                
+      "freeShipOverAmount": 0,                                            
+                                                                          
+      "deliveryChargeOnReturn": 5000,                                     
+      "remoteAreaDeliverable": "N",                                       
+      "unionDeliveryType": "UNION_DELIVERY",                              
+                                                                          
+      "returnCenterCode": "1000274592",                                   
+      "returnChargeName": "반품지_1",                                        
+      "companyContactNumber": "02-1234-678",                              
+      "returnZipCode": "135-090",                                         
+      "returnAddress": "서울특별시강남구삼성동",                                     
+                                                                          
+      "returnAddressDetail": "333",                                       
+      "returnCharge": 5000,                                               
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+      12. deliveryCharge(기본배송비)~ deliveryChargeOnReturn(초도반품배송비)          
+          해당항목은  배송비  종류를 어떻게  선택하느냐에   따라 입력하는  방법이  상이합니다.              
+          자세한 사항은  아래 내용을  참고해주세요.                                        
+                                                                          
+         **배송비 종류에 따른 배송비설정  방법                                           
+           ㄴ 아래기재된내용과별개로반품배송비(returnCharge)는최소0원~25만원까지설정가능합니다.           
+                                                                          
+           1) 무료배송                                                        
+            "deliveryChargeType": "FREE",                                 
+            "deliveryCharge": 0,                                          
+            "freeShipOverAmount": 0,                                      
+           2) 9,800원이상무료배송                                                
+            "deliveryChargeType": "FREE_DELIVERY_OVER_9800",              
+            "deliveryCharge": 2500,                                       
+            "freeShipOverAmount": 9800,                                   
+            "deliveryChargeOnReturn":0                                    
+           3) 조건부무료배송                                                     
+            "deliveryChargeType": ”CONDITIONAL_FREE",                     
+            "deliveryCharge": 2500,                                       
+            "freeShipOverAmount": (조건부무료배송기준값입력),                         
+            "deliveryChargeOnReturn":0                                    
+           3) 유료배송                                                        
+            "deliveryChargeType": "NOT_FREE",                             
+            "deliveryCharge": 2500,                                       
+            "freeShipOverAmount": 0,                                      
+      13. remoteAreaDeliverable(도서산간 배송여부)                                
+          도서산간  배송을 사용하고자   하면 Y, 그렇지 않으면 N 체크.                           
+          해당 파라미터  값으로  ‘Y’를 사용하면, 출고지에 등록된 배송 택배사(deliveryChargeType)를 사용해야
+      합니다.                                                                
+
+--- 페이지 34 ---
+                                                                          
+                                                                          
+                                                       4.카테고리    추천       
+                                                       API                
+    [ 4. 카테고리       추천    API  사용    안내   ]                               
+                                                                          
+       1. 카테고리 추천 API란?                                                   
+                                                                          
+        쿠팡 카테고리  추천 API는 판매자님이 가지고계신 상품정보(상품명, 브랜드, 속성 등)를입력하시면,          
+        해당정보와가장일치하는     쿠팡카테고리(displayCategoryCode)를 찾아서제안해주는서비스입니다.      
+        카테고리추천  API는 과거 등록되었던 상품의 쿠팡 카테고리를 시스템에  학습시킨 기계학습모델로  서비스되고있     
+        습니다.                                                              
+        부정확한정보  입력 시 정확한 카테고리가추천되지   않을 수 있습니다.                           
+           **카테고리추천API 안내페이지:https://coupa.ng/bgWdPo                      
+       2. API Path                                                        
+        (POST) /v2/providers/openapi/apis/api/v1/categorization/predict   
+       3. API 사용방법                                                        
+        1)카테고리를 추천하고자  하는상품의  상품명을productName 파라미터에 필수로 입력합니다.            
+        2)선택사항이지만  상품의 설명이나브랜드,  속성에관한  정보도함께  입력하면 더욱 정확한카테고리를   추천합니다.  
+        3)추출된 카테고리(최종뎁스)를확인하고,  상품등록시  활용합니다.                             
+                                                                          
+          Note)카테고리추천API의결과를판매자님의상품생성에적용여부는판매자님의선택입니다.                    
+              쿠팡은카테고리에따른책정수수료가상이하므로,    카테고리선택시이점유의해주시기바랍니다.              
+              카테고리추천API가정확한결과값을전달하지못할경우,    이에 따른불이익은쿠팡에서책임지지             
+         않습니다.                                                            
+     # Example Request Body                                               
+      {                                                                   
+         "productName": "코데즈컴바인양트임싱글코트",                                  
+                                                                          
+         "productDescription": "모니터해상도, 밝기, 컴퓨터사양등에따라실물과약간의색상차이가있을수있습니다.  
+            캐주얼하지만큐티한디자인이돋보이는싱글코트에요약간박시한핏이라여유있고편하게스타일링하기좋은캐주얼             
+     싱글코트입니다.                                                             
+            컬러:베이지,네이비사이즈:FREE 실측(측정자,측정기준,제작과정에따라다소차이가있을수있습니다) 단면기준CM 단위 
+             가슴단면:61 어깨:54 팔기장:55(어깨절개선기준) 총장:88",                        
+         "brand": "코데즈컴바인"                                                
+         "attributes": {                                                  
+           "제품소재": "모달:53.8 폴리:43.2 레이온:2.4 면:0.6",                       
+           "색상": "베이지,네이비”                                                
+                                                                          
+           "제조국": "한국"                                                    
+            },                                                            
+         "attributeTypeName": "개당용량",                                     
+         "attributeValueName": "200ml"                                    
+         }                                                                
+     # Response Example                                                   
+                                                                          
+      {                                                                   
+         "code": 200,                                                     
+          "message": "OK",                                                
+          "data": {                                                       
+           "autoCategorizationPredictionResultType":"SUCCESS",            
+           "predictedCategoryId": "63950", //추천된노출카테고리코드                  
+           "predictedCategoryName": "일반섬유유연제",", //추천된노출카테고리최종뎁스명칭        
+                                                                          
+           "comment": null                                                
+            }                                                             
+      }                                                                   
+                                                                          
+                                                                          
+
+--- 페이지 35 ---
+                                                                          
+                                                                          
+                                                             Version Log  
+                                                                          
+                                                                          
+    [ Version   Log  ]                                                    
+                                                                          
+        Date      Ver.                       Detail                       
+                                                                          
+      2018-12-10  1.0    상품등록가이드출시                                        
+                                                                          
+      2019-04-08  1.1    카테고리추천API,  FAQ항목추가                              
+                                                                          
+                                                                          
+      2019-06-18  1.2    CFS 관련내용업데이트                                     
+                                                                          
+      2020-04-13  1.3    조건부무료배송수정/    KC 인증정보입력방법추가                      
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+
+--- 페이지 36 ---
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                        Thank           you~!             
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+             -OPEN    API  Solution  Architects   team-                   
+                                                                          
+                                                                          
+                        Techsupport@coupang.com                           
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+                                                                          
+
+
+================================================================================
+요약 정보:
+================================================================================
+총 페이지: 36
+텍스트가 있는 페이지: 36

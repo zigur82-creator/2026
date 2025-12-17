@@ -1,0 +1,22 @@
+.layout-header {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 10;
+  height: 64px !important;
+  background: var(--header-bg, #2D3040);
+  border-bottom: 0;
+  display: flex;
+  align-items: center;
+  padding: 14px 24px !important;
+  transition: all 0.3s ease;
+}
+
+.layout-header.with-sidebar {
+  left: var(--sidebar-width, 256px);
+  right: 0;
+  width: calc(100% - var(--sidebar-width, 256px));
+  box-sizing: border-box;
+}
+

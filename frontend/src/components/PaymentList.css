@@ -1,0 +1,39 @@
+.payment-detail {
+  padding: 10px 0;
+}
+
+.payment-detail .detail-section {
+  margin-bottom: 24px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid #f0f0f0;
+}
+
+.payment-detail .detail-section:last-child {
+  border-bottom: none;
+}
+
+.payment-detail .detail-section h4 {
+  margin-bottom: 12px;
+  font-size: 16px;
+  font-weight: 600;
+  color: #1890ff;
+}
+
+.payment-detail .detail-row {
+  display: flex;
+  margin-bottom: 12px;
+  align-items: flex-start;
+}
+
+.payment-detail .detail-label {
+  min-width: 120px;
+  font-weight: 500;
+  color: #666;
+}
+
+.payment-detail .detail-value {
+  flex: 1;
+  color: #333;
+  word-break: break-word;
+}
+

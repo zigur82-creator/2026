@@ -1,0 +1,116 @@
+/* 대시보드와 테이블 액션 바 간격 */
+.summary-section + .table-action-bar {
+  margin-top: 16px;
+}
+
+/* 레벨 필터 */
+.history-level-filter-group {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-right: 8px;
+  padding: 4px 0;
+}
+
+.history-level-filter-label {
+  font-size: 14px;
+  color: rgba(0, 0, 0, 0.85);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.history-level-checkbox {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.history-level-checkbox input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  cursor: pointer;
+  accent-color: #3F72F0;
+}
+
+.history-level-checkbox-label {
+  font-size: 14px;
+  color: rgba(0, 0, 0, 0.85);
+  white-space: nowrap;
+}
+
+.history-level-checkbox:hover .history-level-checkbox-label {
+  color: #3F72F0;
+}
+
+/* 상태 배지 */
+.status-badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.status-badge.status-pending {
+  background-color: #f0f0f0;
+  color: rgba(0, 0, 0, 0.65);
+}
+
+.status-badge.status-running {
+  background-color: #e6f7ff;
+  color: #1890ff;
+}
+
+.status-badge.status-completed {
+  background-color: #f6ffed;
+  color: #52c41a;
+}
+
+.status-badge.status-failed {
+  background-color: #fff1f0;
+  color: #cf1322;
+}
+
+/* 로그 레벨 배지 */
+.log-level-badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.log-level-badge.log-level-info {
+  background-color: #e6f7ff;
+  color: #1890ff;
+}
+
+.log-level-badge.log-level-warning {
+  background-color: #fffbe6;
+  color: #faad14;
+}
+
+.log-level-badge.log-level-error {
+  background-color: #fff1f0;
+  color: #cf1322;
+}
+
+.log-level-badge.log-level-debug {
+  background-color: #f0f0f0;
+  color: rgba(0, 0, 0, 0.65);
+}
+
+/* 셀 스타일 */
+.error-log-cell,
+.message-cell,
+.exception-cell {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+

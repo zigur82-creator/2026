@@ -1,0 +1,146 @@
+.login-container {
+  width: 100%;
+  max-width: 420px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.login-logo {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  margin-bottom: 40px;
+  text-align: center;
+}
+
+.login-card {
+  width: 100%;
+  position: relative;
+  padding: 2px;
+  border-radius: 30px;
+  background: linear-gradient(
+    108.53deg,
+    #ffffff 0%,
+    rgba(255, 255, 255, 0.5) 10%,
+    rgba(255, 255, 255, 0.2) 20%,
+    rgba(255, 255, 255, 0.2) 80%,
+    rgba(255, 255, 255, 0.5) 90%,
+    #ffffff 100%
+  );
+}
+
+.login-inner {
+  width: 100%;
+  padding: 56px;
+  border-radius: 28px;
+  background: linear-gradient(107.69deg, #454859 0%, #2D3040 70.7%, #2F3242 101%);
+}
+
+.login-inner .ant-form-item-label > label {
+  color: #fff !important;
+}
+
+.login-inner .ant-checkbox-wrapper {
+  color: #fff !important;
+}
+
+.login-inner .ant-checkbox-wrapper span {
+  color: #fff !important;
+}
+
+.login-inner .ant-form-item-explain-error {
+  color: #ff4d4f !important;
+}
+
+.login-inner .ant-input-affix-wrapper {
+  background-color: rgba(255, 255, 255, 0.1) !important;
+  border-color: rgba(255, 255, 255, 0.2) !important;
+  color: #fff !important;
+}
+
+.login-inner .ant-input-affix-wrapper:hover {
+  border-color: rgba(255, 255, 255, 0.4) !important;
+}
+
+.login-inner .ant-input-affix-wrapper-focused {
+  border-color: #3F72F0 !important;
+  box-shadow: 0 0 0 2px rgba(63, 114, 240, 0.2) !important;
+}
+
+.login-inner .ant-input-affix-wrapper .ant-input {
+  background-color: transparent !important;
+  color: #fff !important;
+  padding-left: 10px !important;
+  padding-right: 10px !important;
+}
+
+.login-inner .ant-input {
+  background-color: transparent !important;
+  color: #fff !important;
+  padding-left: 10px !important;
+  padding-right: 10px !important;
+}
+
+.login-inner .ant-input::placeholder {
+  color: rgba(255, 255, 255, 0.5) !important;
+}
+
+.login-inner .ant-input-password-icon {
+  color: rgba(255, 255, 255, 0.6) !important;
+}
+
+.login-inner .ant-input-affix-wrapper .anticon {
+  color: rgba(255, 255, 255, 0.6) !important;
+}
+
+.login-inner .ant-input-affix-wrapper input {
+  color: #fff !important;
+  padding-left: 10px !important;
+  padding-right: 10px !important;
+}
+
+.login-inner .ant-input-affix-wrapper input::placeholder {
+  color: rgba(255, 255, 255, 0.5) !important;
+}
+
+.login-inner .ant-btn-primary {
+  background-color: #3F72F0;
+  border-color: #3F72F0;
+  height: 40px;
+  font-size: 16px;
+  font-weight: 500;
+}
+
+.login-inner .ant-btn-primary:hover {
+  background-color: #5a8af0;
+  border-color: #5a8af0;
+}
+
+.login-footer {
+  margin-top: 24px;
+  text-align: center;
+}
+
+.login-copyright {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  margin-top: 40px;
+  color: #fff;
+}
+
+@media (max-width: 768px) {
+  .login-card {
+    width: 100vw;
+    min-height: calc(var(--vh, 1vh) * 100);
+    border: none;
+    border-radius: 0;
+  }
+
+  .login-inner {
+    border-radius: 0;
+    min-height: calc(var(--vh, 1vh) * 100);
+  }
+}
+

@@ -1,0 +1,500 @@
+.default-side-menu {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: var(--sidebar-bg, #2D3040);
+  color: #ffffff;
+}
+
+.side-menu-header {
+  height: 64px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  padding: 14px 16px;
+  border-bottom: 0;
+}
+
+.menu-logo {
+  width: 120px;
+  height: 20px;
+  cursor: pointer;
+  display: block;
+}
+
+.menu-toggle {
+  width: 32px;
+  height: 32px;
+  border: none;
+  background: transparent;
+  color: #ffffff;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s ease;
+  padding: 0;
+  margin-right: 10px;
+}
+
+.menu-toggle:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.toggle-icon {
+  width: 16px;
+  height: 16px;
+  display: block;
+}
+
+.default-side-menu.collapsed .menu-toggle {
+  margin-right: 0;
+}
+
+.default-side-menu.collapsed .menu-title {
+  display: none;
+}
+
+.side-menu-nav {
+  flex: 1;
+  padding: 0 10px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  /* 스크롤바 숨기기 (스크롤 기능은 유지) */
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.side-menu-nav::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+.menu-group {
+  margin-bottom: 4px;
+}
+
+.menu-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 48px;
+  width: 100%;
+  padding: 0 12px;
+  border-radius: 8px;
+  color: rgba(255, 255, 255, 1);
+  text-decoration: none;
+  transition: all 0.3s ease;
+  opacity: 0.7;
+  cursor: pointer;
+  box-sizing: border-box;
+  font-size: 15px;
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+
+.menu-item:not(:has(.menu-icon)) {
+  padding-left: 12px;
+}
+
+.menu-item:hover {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.1);
+  opacity: 1;
+}
+
+/* 1뎁스 메뉴 활성화 */
+.menu-item.menu-depth-1.active {
+  color: #ffffff;
+  background: #3F72F0 !important;
+  opacity: 1 !important;
+}
+
+/* 2뎁스 이상 메뉴 활성화는 각 뎁스별 스타일에서 처리 */
+
+.menu-item-parent {
+  position: relative;
+  padding-right: 28px;
+  opacity: 0.7;
+}
+
+.menu-item-parent:hover {
+  opacity: 1;
+}
+
+.menu-item-parent.expanded {
+  opacity: 1;
+}
+
+.menu-arrow {
+  position: absolute;
+  right: 12px;
+  font-size: 10px;
+  transition: transform 0.3s ease;
+  color: rgba(255, 255, 255, 0.7);
+  opacity: 0.7;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.menu-arrow.expanded {
+  transform: rotate(180deg);
+}
+
+/* 1뎁스 화살표는 위아래로 표시 */
+.menu-item-parent .menu-arrow {
+  font-size: 10px;
+}
+
+.menu-item-parent:hover .menu-arrow,
+.menu-item-parent.expanded .menu-arrow {
+  color: rgba(255, 255, 255, 1);
+}
+
+.submenu {
+  margin: 4px 0 0 0;
+  padding-left: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+/* 1뎁스 메뉴 (3뎁스 이상 있는 경우) */
+.menu-item-parent.menu-child-3,
+.menu-item-parent.menu-child-4 {
+  & > .submenu {
+    margin-top: 4px;
+  }
+}
+
+/* 2뎁스 메뉴 (하위 메뉴가 있는 경우) - menu-child-3 이상인 경우 */
+.menu-item-parent.menu-child-3 > .submenu > .menu-item-child.menu-item-parent.menu-depth-2,
+.menu-item-parent.menu-child-4 > .submenu > .menu-item-child.menu-item-parent.menu-depth-2 {
+  height: 38px;
+  width: 100%;
+  padding: 0;
+  padding-left: 18px !important;
+  padding-right: 0 !important;
+  position: relative;
+  font-size: 13px;
+  color: rgba(255, 255, 255, 1);
+  opacity: 0.7;
+  display: flex;
+  align-items: center;
+  margin-bottom: 6px !important;
+  background: transparent;
+  border-radius: 0;
+}
+
+.menu-item-parent.menu-child-3 > .submenu > .menu-item-child.menu-item-parent.menu-depth-2:hover {
+  background: transparent;
+}
+
+.menu-item-parent.menu-child-3 > .submenu > .menu-item-child.menu-item-parent.menu-depth-2 .menu-icon-arrow,
+.menu-item-parent.menu-child-4 > .submenu > .menu-item-child.menu-item-parent.menu-depth-2 .menu-icon-arrow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  font-size: 12px !important;
+}
+
+.menu-item-parent.menu-child-3 > .submenu > .menu-item-child.menu-item-parent.menu-depth-2 .menu-arrow-icon,
+.menu-item-parent.menu-child-4 > .submenu > .menu-item-child.menu-item-parent.menu-depth-2 .menu-arrow-icon {
+  color: rgba(255, 255, 255, 0.7);
+  opacity: 0.7;
+  transition: transform 0.3s ease;
+  display: inline-block;
+  flex-shrink: 0;
+  width: 1em;
+  height: 1em;
+}
+
+.menu-item-parent.menu-child-3 > .submenu > .menu-item-child.menu-item-parent.menu-depth-2 .menu-arrow-icon.expanded,
+.menu-item-parent.menu-child-4 > .submenu > .menu-item-child.menu-item-parent.menu-depth-2 .menu-arrow-icon.expanded {
+  transform: rotate(90deg);
+}
+
+.menu-item-parent.menu-child-3 > .submenu > .menu-item-child.menu-item-parent.menu-depth-2:hover .menu-arrow-icon,
+.menu-item-parent.menu-child-3 > .submenu > .menu-item-child.menu-item-parent.menu-depth-2.expanded .menu-arrow-icon,
+.menu-item-parent.menu-child-4 > .submenu > .menu-item-child.menu-item-parent.menu-depth-2:hover .menu-arrow-icon,
+.menu-item-parent.menu-child-4 > .submenu > .menu-item-child.menu-item-parent.menu-depth-2.expanded .menu-arrow-icon {
+  color: rgba(255, 255, 255, 1);
+  opacity: 1;
+}
+
+.menu-item-parent.menu-child-3 > .submenu > .menu-item-child.menu-item-parent.menu-depth-2 .menu-label,
+.menu-item-parent.menu-child-4 > .submenu > .menu-item-child.menu-item-parent.menu-depth-2 .menu-label {
+  height: 100%;
+  padding-left: 10px;
+  margin-left: 8px;
+  display: flex;
+  align-items: center;
+  border-radius: 8px;
+  transition: all 0.3s ease;
+  flex: 1;
+  font-size: 13px;
+}
+
+.menu-item-parent.menu-child-3 > .submenu > .menu-item-child.menu-item-parent.menu-depth-2:hover .menu-label,
+.menu-item-parent.menu-child-4 > .submenu > .menu-item-child.menu-item-parent.menu-depth-2:hover .menu-label {
+  background: rgba(255, 255, 255, 0.07);
+  opacity: 1;
+}
+
+.menu-item-parent.menu-child-3 > .submenu > .menu-item-child.menu-item-parent.menu-depth-2.active .menu-label,
+.menu-item-parent.menu-child-4 > .submenu > .menu-item-child.menu-item-parent.menu-depth-2.active .menu-label {
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  background: rgba(255, 255, 255, 0.1);
+  opacity: 1;
+  font-weight: 600;
+}
+
+.menu-item-parent.menu-child-3 > .submenu > .menu-item-child.menu-item-parent.menu-depth-2.active {
+  opacity: 1 !important;
+}
+
+.menu-item-parent.menu-child-3 > .submenu > .menu-item-child.menu-item-parent.menu-depth-2.active .menu-arrow-icon {
+  opacity: 1;
+}
+
+.menu-item-parent.menu-child-3 > .submenu > .menu-item-child.menu-item-parent.menu-depth-2 .menu-arrow,
+.menu-item-parent.menu-child-4 > .submenu > .menu-item-child.menu-item-parent.menu-depth-2 .menu-arrow {
+  display: none;
+}
+
+/* 2뎁스 메뉴 (자식이 없는 경우) - menu-child-2인 경우 */
+.menu-item-parent.menu-child-2 > .submenu > .menu-item-child.menu-depth-2 {
+  height: 36px;
+  width: 100%;
+  padding: 0;
+  padding-left: 18px;
+  position: relative;
+  font-size: 13px;
+  color: rgba(255, 255, 255, 1);
+  opacity: 0.7;
+  display: flex;
+  align-items: center;
+  margin-bottom: 0;
+  background: transparent;
+  border-radius: 0;
+}
+
+.menu-item-parent.menu-child-2 > .submenu > .menu-item-child.menu-depth-2::before {
+  content: '';
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.3);
+  margin: 3.5px;
+  margin-right: 12px;
+  transition: background 0.3s ease;
+  vertical-align: middle;
+  flex-shrink: 0;
+}
+
+.menu-item-parent.menu-child-2 > .submenu > .menu-item-child.menu-depth-2:hover {
+  background: transparent;
+  text-decoration: underline;
+  color: rgba(255, 255, 255, 1);
+}
+
+.menu-item-parent.menu-child-2 > .submenu > .menu-item-child.menu-depth-2:hover .menu-label {
+  opacity: 1;
+  font-weight: 500;
+}
+
+.menu-item-parent.menu-child-2 > .submenu > .menu-item-child.menu-depth-2.active {
+  background: transparent !important;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 1);
+}
+
+.menu-item-parent.menu-child-2 > .submenu > .menu-item-child.menu-depth-2.active .menu-label {
+  opacity: 1;
+  font-weight: 600;
+}
+
+.menu-item-parent.menu-child-2 > .submenu > .menu-item-child.menu-depth-2:hover::before,
+.menu-item-parent.menu-child-2 > .submenu > .menu-item-child.menu-depth-2.active::before {
+  background: rgba(255, 255, 255, 1);
+}
+
+/* 2뎁스 메뉴 (자식이 없는 경우) - menu-child-3 이상인 경우 */
+.menu-item-parent.menu-child-3 > .submenu > .menu-item-child.menu-depth-2:not(.menu-item-parent),
+.menu-item-parent.menu-child-4 > .submenu > .menu-item-child.menu-depth-2:not(.menu-item-parent) {
+  height: 36px;
+  width: 100%;
+  padding: 0;
+  padding-left: 18px;
+  position: relative;
+  font-size: 13px;
+  color: rgba(255, 255, 255, 1);
+  opacity: 0.7;
+  display: flex;
+  align-items: center;
+  margin-bottom: 0;
+  background: transparent;
+  border-radius: 0;
+}
+
+.menu-item-parent.menu-child-3 > .submenu > .menu-item-child.menu-depth-2:not(.menu-item-parent) .menu-label,
+.menu-item-parent.menu-child-4 > .submenu > .menu-item-child.menu-depth-2:not(.menu-item-parent) .menu-label {
+  font-size: 13px;
+}
+
+.menu-item-parent.menu-child-3 > .submenu > .menu-item-child.menu-depth-2:not(.menu-item-parent)::before,
+.menu-item-parent.menu-child-4 > .submenu > .menu-item-child.menu-depth-2:not(.menu-item-parent)::before {
+  content: '';
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.3);
+  margin: 3.5px;
+  margin-right: 12px;
+  transition: background 0.3s ease;
+  vertical-align: middle;
+  flex-shrink: 0;
+}
+
+.menu-item-parent.menu-child-3 > .submenu > .menu-item-child.menu-depth-2:not(.menu-item-parent):hover,
+.menu-item-parent.menu-child-4 > .submenu > .menu-item-child.menu-depth-2:not(.menu-item-parent):hover {
+  background: transparent;
+  text-decoration: underline;
+  color: rgba(255, 255, 255, 1);
+}
+
+.menu-item-parent.menu-child-3 > .submenu > .menu-item-child.menu-depth-2:not(.menu-item-parent):hover .menu-label,
+.menu-item-parent.menu-child-4 > .submenu > .menu-item-child.menu-depth-2:not(.menu-item-parent):hover .menu-label {
+  opacity: 1;
+  font-weight: 500;
+}
+
+.menu-item-parent.menu-child-3 > .submenu > .menu-item-child.menu-depth-2:not(.menu-item-parent).active,
+.menu-item-parent.menu-child-4 > .submenu > .menu-item-child.menu-depth-2:not(.menu-item-parent).active {
+  background: transparent !important;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 1);
+  opacity: 1;
+}
+
+.menu-item-parent.menu-child-3 > .submenu > .menu-item-child.menu-depth-2:not(.menu-item-parent).active .menu-label,
+.menu-item-parent.menu-child-4 > .submenu > .menu-item-child.menu-depth-2:not(.menu-item-parent).active .menu-label {
+  opacity: 1;
+  font-weight: 600;
+}
+
+.menu-item-parent.menu-child-3 > .submenu > .menu-item-child.menu-depth-2:not(.menu-item-parent):hover::before,
+.menu-item-parent.menu-child-3 > .submenu > .menu-item-child.menu-depth-2:not(.menu-item-parent).active::before,
+.menu-item-parent.menu-child-4 > .submenu > .menu-item-child.menu-depth-2:not(.menu-item-parent):hover::before,
+.menu-item-parent.menu-child-4 > .submenu > .menu-item-child.menu-depth-2:not(.menu-item-parent).active::before {
+  background: rgba(255, 255, 255, 1);
+}
+
+/* 3뎁스 메뉴 - menu-child-3 이상인 경우 */
+.menu-item-parent.menu-child-3 > .submenu > .submenu,
+.menu-item-parent.menu-child-4 > .submenu > .submenu {
+  margin-top: 6px;
+  margin-left: 24px;
+  border-left: 1px solid rgba(255, 255, 255, 0.5);
+  padding-left: 0;
+  position: relative;
+}
+
+.menu-group-nested > .submenu {
+  margin-top: 6px;
+  margin-left: 24px;
+  border-left: 1px solid rgba(255, 255, 255, 0.5);
+  padding-left: 0;
+  position: relative;
+}
+
+.menu-item-grandchild.menu-depth-3 {
+  height: 36px;
+  padding-left: 18px !important;
+  font-size: 13px;
+  position: relative;
+}
+
+.menu-item-grandchild.menu-depth-3::before {
+  content: '';
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.3);
+  margin: 3.5px;
+  margin-right: 9.5px;
+  transition: background 0.3s ease;
+  vertical-align: middle;
+  flex-shrink: 0;
+}
+
+.menu-item-grandchild.menu-depth-3:hover {
+  text-decoration: underline;
+  color: rgba(255, 255, 255, 1);
+  background: transparent;
+  opacity: 1;
+  font-weight: 500;
+}
+
+.menu-item-grandchild.menu-depth-3.active {
+  background: transparent !important;
+  font-weight: 600;
+  opacity: 1;
+}
+
+.menu-item-grandchild.menu-depth-3.active::before {
+  background: rgba(255, 255, 255, 1);
+}
+
+.menu-bullet {
+  display: none;
+}
+
+.menu-icon {
+  width: 24px;
+  height: 24px;
+  min-width: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.menu-icon img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.menu-label {
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+  opacity: inherit;
+}
+
+.default-side-menu.collapsed .menu-item {
+  justify-content: center;
+  padding: 12px;
+}
+
+.default-side-menu.collapsed .menu-label {
+  display: none;
+}
+
+.default-side-menu.collapsed .menu-arrow {
+  display: none;
+}
+
+.default-side-menu.collapsed .submenu {
+  display: none;
+}
+

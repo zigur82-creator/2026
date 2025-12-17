@@ -1,0 +1,63 @@
+version: '3.8'
+
+services:
+  # API Gateway
+  api-gateway:
+    build:
+      context: ./backend/services/api_gateway
+      dockerfile: Dockerfile
+    ports:
+      - "8000:8000"
+    environment:
+      - PRODUCT_SERVICE_URL=http://product-service:8001
+      - CRAWLING_SERVICE_URL=http://crawling-service:8002
+      - MARKETPLACE_SERVICE_URL=http://marketplace-service:8003
+    depends_on:
+      - product-service
+      - crawling-service
+      - marketplace-service
+    networks:
+      - autoselling-network
+
+  # Product Service
+  product-service:
+    build:
+      context: ./backend/services/product_service
+      dockerfile: Dockerfile
+    # 포트 매핑 제거 - 내부 네트워크에서만 접근
+    expose:
+      - "8001"
+    environment:
+      - DATABASE_URL=mssql+pyodbc://mkapi:akvmfzh1!@@211.233.51.65/mkapi_godohosting_com?driver=ODBC+Driver+17+for+SQL+Server&TrustServerCertificate=yes
+      - CRAWLING_SERVICE_URL=http://crawling-service:8002
+    networks:
+      - autoselling-network
+
+  # Crawling Service
+  crawling-service:
+    build:
+      context: ./backend/services/crawling_service
+      dockerfile: Dockerfile
+    # 포트 매핑 제거 - 내부 네트워크에서만 접근
+    expose:
+      - "8002"
+    environment:
+      - PRODUCT_SERVICE_URL=http://product-service:8001
+    networks:
+      - autoselling-network
+
+  # Marketplace Service
+  marketplace-service:
+    build:
+      context: ./backend/services/marketplace_service
+      dockerfile: Dockerfile
+    # 포트 매핑 제거 - 내부 네트워크에서만 접근
+    expose:
+      - "8003"
+    networks:
+      - autoselling-network
+
+networks:
+  autoselling-network:
+    driver: bridge
+

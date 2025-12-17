@@ -1,0 +1,189 @@
+.crawling-manager-container {
+  margin: 0 auto;
+}
+
+.crawling-manager-container h1 {
+  margin-bottom: var(--spacing-lg, 24px);
+  color: var(--color-text, #333);
+  font-size: 20px;
+  font-weight: 500;
+}
+
+.crawling-form {
+  background: white;
+  border: 1px solid var(--color-border, #d9d9d9);
+  border-radius: 8px;
+  padding: var(--spacing-lg, 24px);
+  margin-bottom: var(--spacing-xl, 32px);
+}
+
+.crawling-form h2 {
+  margin-top: 0;
+  margin-bottom: var(--spacing-lg, 24px);
+  color: var(--color-text, #333);
+  font-size: 18px;
+  font-weight: 500;
+}
+
+.form-group {
+  margin-bottom: var(--spacing-md, 16px);
+}
+
+.form-group label {
+  display: block;
+  margin-bottom: 4px;
+  font-weight: 500;
+  color: var(--color-text, #555);
+  font-size: 14px;
+}
+
+.form-input {
+  width: 100%;
+  padding: var(--spacing-sm, 8px) var(--spacing-md, 12px);
+  border: 1px solid var(--color-border, #d9d9d9);
+  border-radius: 4px;
+  font-size: 14px;
+  font-family: var(--font-family);
+  max-width: 400px;
+}
+
+.start-button {
+  padding: var(--spacing-md, 12px) var(--spacing-lg, 24px);
+  background-color: #52c41a;
+  color: white;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 16px;
+  font-family: var(--font-family);
+  font-weight: 400;
+  margin-top: var(--spacing-sm, 8px);
+}
+
+.start-button:hover:not(:disabled) {
+  background-color: #73d13d;
+}
+
+.start-button:disabled {
+  background-color: #ccc;
+  cursor: not-allowed;
+}
+
+.error-message {
+  padding: var(--spacing-md, 16px);
+  background-color: #fff1f0;
+  color: #cf1322;
+  border-radius: 4px;
+  margin-bottom: var(--spacing-lg, 24px);
+  font-size: 14px;
+  border: 1px solid #ffccc7;
+}
+
+.jobs-section {
+  background: white;
+  border: 1px solid var(--color-border, #d9d9d9);
+  border-radius: 8px;
+  padding: var(--spacing-lg, 24px);
+}
+
+.jobs-section h2 {
+  margin-top: 0;
+  margin-bottom: var(--spacing-lg, 24px);
+  color: var(--color-text, #333);
+  font-size: 18px;
+  font-weight: 500;
+}
+
+.jobs-table {
+  overflow-x: auto;
+}
+
+.jobs-table table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.jobs-table th,
+.jobs-table td {
+  padding: var(--spacing-md, 12px) var(--spacing-md, 12px);
+  text-align: left;
+  border-bottom: 1px solid var(--color-border, #d9d9d9);
+}
+
+.jobs-table th {
+  background-color: #737a9df9;
+  font-weight: 600;
+  color: white;
+  font-size: 12px;
+  text-align: center;
+}
+
+.jobs-table tr:hover {
+  background-color: #f5f5f5;
+}
+
+.status-badge {
+  display: inline-block;
+  padding: 4px var(--spacing-sm, 8px);
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.status-pending {
+  background-color: #ffc107;
+  color: #000;
+}
+
+.status-running {
+  background-color: #17a2b8;
+  color: white;
+}
+
+.status-completed {
+  background-color: #28a745;
+  color: white;
+}
+
+.status-failed {
+  background-color: #dc3545;
+  color: white;
+}
+
+.status-cancelled {
+  background-color: #6c757d;
+  color: white;
+}
+
+.status-unknown {
+  background-color: #e9ecef;
+  color: #495057;
+}
+
+.success-count {
+  color: #28a745;
+  font-weight: 500;
+}
+
+.fail-count {
+  color: #dc3545;
+  font-weight: 500;
+}
+
+.loading {
+  text-align: center;
+  padding: var(--spacing-xxl, 48px);
+  font-size: 18px;
+  color: var(--color-text-secondary, #666);
+}
+
+.empty-message {
+  text-align: center;
+  padding: var(--spacing-xxl, 48px);
+  color: var(--color-text-secondary, #666);
+  font-size: 16px;
+}
+
+
+

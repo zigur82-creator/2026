@@ -1,0 +1,26 @@
+.role-list-container {
+  padding: 24px;
+  background: #fff;
+}
+
+.role-list-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 24px;
+}
+
+.role-list-header h1 {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 600;
+}
+
+.selected-row {
+  background-color: #e6f7ff !important;
+}
+
+.selected-row:hover td {
+  background-color: #bae7ff !important;
+}
+

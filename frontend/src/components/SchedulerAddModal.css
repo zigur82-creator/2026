@@ -1,0 +1,201 @@
+.scheduler-modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+}
+
+.scheduler-modal-content {
+  background: white;
+  border-radius: 8px;
+  box-shadow: 0px 3px 12px 0px rgba(0, 0, 0, 0.15);
+  width: 90%;
+  max-width: 600px;
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.scheduler-modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 16px 20px;
+  border-bottom: 1px solid #e8e8e8;
+}
+
+.scheduler-modal-title {
+  font-size: 18px;
+  font-weight: 600;
+  color: rgba(0, 0, 0, 0.85);
+  margin: 0;
+}
+
+.scheduler-modal-close {
+  background: none;
+  border: none;
+  font-size: 24px;
+  color: rgba(0, 0, 0, 0.45);
+  cursor: pointer;
+  padding: 0;
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 4px;
+  transition: all 0.2s;
+}
+
+.scheduler-modal-close:hover {
+  background-color: rgba(0, 0, 0, 0.06);
+  color: rgba(0, 0, 0, 0.85);
+}
+
+.scheduler-modal-body {
+  padding: 20px 40px 20px 20px;
+  overflow-y: auto;
+  flex: 1;
+}
+
+.scheduler-form-row {
+  display: flex;
+  align-items: center;
+  margin-bottom: 20px;
+  gap: 16px;
+}
+
+.scheduler-form-row:last-child {
+  margin-bottom: 0;
+}
+
+.scheduler-form-label {
+  min-width: 100px;
+  font-size: 14px;
+  font-weight: 500;
+  color: rgba(0, 0, 0, 0.85);
+  text-align: right;
+}
+
+.scheduler-form-input,
+.scheduler-form-select {
+  flex: 1;
+  height: 32px;
+  padding: 4px 11px;
+  border: 1px solid #d9d9d9;
+  border-radius: 4px;
+  font-size: 14px;
+  outline: none;
+  transition: all 0.2s;
+}
+
+.scheduler-form-input:hover,
+.scheduler-form-select:hover {
+  border-color: #40a9ff;
+}
+
+.scheduler-form-input:focus,
+.scheduler-form-select:focus {
+  border-color: #3F72F0;
+  box-shadow: 0 0 0 2px rgba(63, 114, 240, 0.2);
+}
+
+.scheduler-form-input:read-only {
+  background-color: #f5f5f5;
+  cursor: not-allowed;
+}
+
+.scheduler-job-content-group {
+  flex: 1;
+  display: flex;
+  gap: 24px;
+  align-items: center;
+}
+
+.scheduler-job-cycle-group {
+  flex: 1;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.scheduler-job-cycle-input {
+  flex: 1;
+  max-width: 150px;
+}
+
+.scheduler-job-cycle-select {
+  flex: 0 0 auto;
+  width: 80px;
+}
+
+.scheduler-radio-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  font-size: 14px;
+  color: rgba(0, 0, 0, 0.85);
+}
+
+.scheduler-radio-label input[type="radio"] {
+  width: 16px;
+  height: 16px;
+  cursor: pointer;
+  accent-color: #3F72F0;
+}
+
+.scheduler-radio-label span {
+  user-select: none;
+}
+
+.scheduler-modal-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 16px 20px;
+  border-top: 1px solid #e8e8e8;
+}
+
+.scheduler-modal-button {
+  padding: 0 16px;
+  height: 32px;
+  border-radius: 4px;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s;
+  border: 1px solid #d9d9d9;
+  background-color: white;
+  color: rgba(0, 0, 0, 0.85);
+}
+
+.scheduler-modal-button:hover {
+  border-color: #40a9ff;
+  color: #40a9ff;
+}
+
+.scheduler-modal-button-cancel {
+  /* 기본 스타일 유지 */
+}
+
+.scheduler-modal-button-submit {
+  background-color: #3F72F0;
+  border-color: #3F72F0;
+  color: white;
+}
+
+.scheduler-modal-button-submit:hover {
+  background-color: #2E5FD9;
+  border-color: #2E5FD9;
+  color: white;
+}
+
+

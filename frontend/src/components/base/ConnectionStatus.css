@@ -1,0 +1,40 @@
+.connection-status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+}
+
+.connection-status.connected {
+  color: #52c41a;
+}
+
+.connection-status.disconnected {
+  color: #ff4d4f;
+}
+
+.connection-status-indicator {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.connection-status.connected .connection-status-indicator {
+  background-color: #52c41a;
+}
+
+.connection-status.disconnected .connection-status-indicator {
+  background-color: #ff4d4f;
+}
+
+.connection-status-text {
+  white-space: nowrap;
+}
+
+
+
+
+
+
+

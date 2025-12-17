@@ -1,0 +1,14 @@
+.auth-layout {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  background: linear-gradient(107.69deg, #454859 0%, #2D3040 70.7%, #2F3242 101%);
+  padding: 40px 20px;
+}
+
+
+
+
+

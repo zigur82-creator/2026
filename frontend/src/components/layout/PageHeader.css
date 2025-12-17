@@ -1,0 +1,30 @@
+.page-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 16px 20px;
+  background-color: transparent;
+  border-bottom: 1px solid #d9d9d9;
+  border-radius: 6px 6px 0 0;
+}
+
+.page-title {
+  font-size: 24px;
+  font-weight: 500;
+  color: #262626;
+  white-space: nowrap;
+}
+
+.page-header-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.page-header-bottom {
+  height: 24px;
+  background-color: transparent;
+}
+
+
+
