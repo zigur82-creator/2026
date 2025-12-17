@@ -30,12 +30,11 @@ import {
   ReloadOutlined,
 } from '@ant-design/icons';
 import type { TreeDataNode } from 'antd';
-import axios from 'axios';
 import { apiClient } from '../api/client';
 import { marketplaceSettingApi, type MarketplaceSetting } from '../api/marketplaceSetting';
-import { PageLayout, PageHeader, TableActionBar, TableWrapper } from './layout';
-import DataTable, { type Column } from './base/DataTable';
-import { convertToE164, transformCoupangRequestBody, createCoupangRequestHeaders } from '../utils/coupang';
+import { PageLayout, TableActionBar, TableWrapper } from './layout';
+import DataTable from './base/DataTable';
+import { transformCoupangRequestBody, createCoupangRequestHeaders } from '../utils/coupang';
 import './ApiTestPage.css';
 
 const { TextArea } = Input;
@@ -203,7 +202,6 @@ const ApiTestPageStoreMode = ({ initialSetting }: ApiTestPageStoreModeProps) => 
   const [outboundLoading, setOutboundLoading] = useState(false);
   const [outboundModalVisible, setOutboundModalVisible] = useState(false);
   const [outboundModalMode, setOutboundModalMode] = useState<'create' | 'edit'>('create');
-  const [editingOutbound, setEditingOutbound] = useState<any>(null);
   const [outboundForm] = Form.useForm();
   const [outboundPagination, setOutboundPagination] = useState({
     current: 1,
@@ -621,52 +619,6 @@ const ApiTestPageStoreMode = ({ initialSetting }: ApiTestPageStoreModeProps) => 
     setParams(newParams);
   };
 
-
-  // HMAC Signature 생성 함수 (쿠팡 API용)
-  const generateHmacSignature = async (
-    method: string,
-    path: string,
-    query: string,
-    accessKey: string,
-    secretKey: string
-  ): Promise<string> => {
-    // datetime 생성 (yyMMddTHHmmssZ 형식, GMT+0 시간대)
-    const now = new Date();
-    const gmtDate = new Date(now.getTime() + (now.getTimezoneOffset() * 60000));
-    const year = gmtDate.getUTCFullYear().toString().slice(-2);
-    const month = String(gmtDate.getUTCMonth() + 1).padStart(2, '0');
-    const day = String(gmtDate.getUTCDate()).padStart(2, '0');
-    const hours = String(gmtDate.getUTCHours()).padStart(2, '0');
-    const minutes = String(gmtDate.getUTCMinutes()).padStart(2, '0');
-    const seconds = String(gmtDate.getUTCSeconds()).padStart(2, '0');
-    const datetime = `${year}${month}${day}T${hours}${minutes}${seconds}Z`;
-
-    // message 생성: datetime + method + path + query
-    const message = datetime + method + path + query;
-
-    // HMAC-SHA256으로 signature 생성
-    const encoder = new TextEncoder();
-    const keyData = encoder.encode(secretKey);
-    const messageData = encoder.encode(message);
-
-    const cryptoKey = await crypto.subtle.importKey(
-      'raw',
-      keyData,
-      { name: 'HMAC', hash: 'SHA-256' },
-      false,
-      ['sign']
-    );
-
-    const signatureBuffer = await crypto.subtle.sign('HMAC', cryptoKey, messageData);
-    const signatureArray = Array.from(new Uint8Array(signatureBuffer));
-    const signature = signatureArray.map(b => b.toString(16).padStart(2, '0')).join('');
-
-    // Authorization 헤더 생성
-    const authorization = `CEA algorithm=HmacSHA256, access-key=${accessKey}, signed-date=${datetime}, signature=${signature}`;
-
-    return authorization;
-  };
-
   const buildUrlWithParams = (baseUrl: string, apiPath: string): string => {
     if (!apiPath) {
       return baseUrl;
@@ -806,7 +758,6 @@ const ApiTestPageStoreMode = ({ initialSetting }: ApiTestPageStoreModeProps) => 
 
       // Body 파라미터 생성 (POST, PUT, PATCH 요청의 경우)
       let requestBody: any = undefined;
-      const pathParams = apiPath ? extractPathParams(apiPath) : [];
       
       if (['POST', 'PUT', 'PATCH'].includes(method.toUpperCase())) {
         // Body 파라미터: Path 파라미터가 아닌 것들 + Path 파라미터도 포함 (쿠팡 API는 vendorId를 Body에도 요구)
@@ -1094,7 +1045,6 @@ const ApiTestPageStoreMode = ({ initialSetting }: ApiTestPageStoreModeProps) => 
                     icon={<PlusOutlined />}
                     onClick={() => {
                       setOutboundModalMode('create');
-                      setEditingOutbound(null);
                       outboundForm.resetFields();
                       setOutboundModalVisible(true);
                     }}
@@ -1204,7 +1154,6 @@ const ApiTestPageStoreMode = ({ initialSetting }: ApiTestPageStoreModeProps) => 
                             icon={<EditOutlined />}
                             onClick={() => {
                               setOutboundModalMode('edit');
-                              setEditingOutbound(record);
                               outboundForm.setFieldsValue({
                                 outboundShippingPlaceCode: record.outboundShippingPlaceCode,
                                 shippingPlaceName: record.shippingPlaceName,
@@ -1259,7 +1208,6 @@ const ApiTestPageStoreMode = ({ initialSetting }: ApiTestPageStoreModeProps) => 
               onCancel={() => {
                 setOutboundModalVisible(false);
                 outboundForm.resetFields();
-                setEditingOutbound(null);
               }}
               okText="저장"
               cancelText="취소"
@@ -1341,7 +1289,6 @@ const ApiTestPageStoreMode = ({ initialSetting }: ApiTestPageStoreModeProps) => 
                     message.success('출고지가 수정되었습니다.');
                     setOutboundModalVisible(false);
                     outboundForm.resetFields();
-                    setEditingOutbound(null);
                     fetchOutboundList(outboundPagination.current, outboundPagination.pageSize);
                   }
                 } catch (error: any) {
