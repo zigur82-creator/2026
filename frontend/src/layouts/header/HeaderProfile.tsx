@@ -3,7 +3,7 @@ import { Avatar, Dropdown, Typography, Button } from 'antd';
 import { UserOutlined, LogoutOutlined, LoginOutlined } from '@ant-design/icons';
 import type { MenuProps } from 'antd';
 import { useNavigate, Link } from 'react-router-dom';
-import { logout } from '../../api/auth';
+import { logout } from '../../domains/auth/api/auth';
 import styled from 'styled-components';
 import './HeaderProfile.css';
 

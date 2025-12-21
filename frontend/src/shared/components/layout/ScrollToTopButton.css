@@ -1,0 +1,33 @@
+.scroll-to-top-button {
+  position: fixed;
+  bottom: 24px;
+  right: 24px;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background-color: #3F72F0;
+  color: #fff;
+  border: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+  transition: all 0.3s ease;
+  z-index: 1000;
+}
+
+.scroll-to-top-button:hover,
+.scroll-to-top-button.hovered {
+  background-color: #2E5FD9;
+  transform: scale(1.1);
+}
+
+
+
+
+
+
+
+
+

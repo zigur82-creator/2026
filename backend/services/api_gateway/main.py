@@ -1,20 +1,38 @@
 """
 API Gateway - 모든 요청의 진입점
+MSA 아키텍처를 위한 API Gateway
 """
-from fastapi import FastAPI, Request, HTTPException
+from fastapi import FastAPI, Request, HTTPException, Depends
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 import httpx
 import os
 from typing import Optional
 import logging
+import time
 
-logging.basicConfig(
-    level=logging.INFO,
-    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
-    datefmt='%Y-%m-%d %H:%M:%S'
-)
-logger = logging.getLogger(__name__)
+# 공통 라이브러리 사용 (경로 조정 필요)
+import sys
+from pathlib import Path
+shared_path = Path(__file__).parent.parent.parent / "shared"
+if str(shared_path) not in sys.path:
+    sys.path.insert(0, str(shared_path))
+
+try:
+    from common import config, setup_logger, LoggingMiddleware
+    from common.exceptions import (
+        ServiceUnavailableException,
+        ServiceTimeoutException,
+        ServiceCommunicationException
+    )
+    from common.service_client import ServiceClientFactory
+    from routes import get_route_config, ROUTES
+    USE_SHARED_LIB = True
+except ImportError as e:
+    # 공통 라이브러리를 사용할 수 없는 경우 기본 설정 사용
+    USE_SHARED_LIB = False
+    logger = logging.getLogger(__name__)
+    logger.warning(f"Shared library not available, using default config: {e}")
 
 app = FastAPI(
     title="AutoSelling API Gateway",
@@ -31,25 +49,58 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# 서비스 URL 설정 (환경변수 또는 기본값)
-SERVICES = {
-    "product": os.getenv("PRODUCT_SERVICE_URL", "http://localhost:8001"),
-    "crawling": os.getenv("CRAWLING_SERVICE_URL", "http://localhost:8002"),
-    "marketplace": os.getenv("MARKETPLACE_SERVICE_URL", "http://localhost:8003"),
-}
+# 로깅 미들웨어 추가
+if USE_SHARED_LIB:
+    app.add_middleware(LoggingMiddleware)
+    service_configs = config.get_service_configs()
+    SERVICES = {name: cfg.url for name, cfg in service_configs.items()}
+else:
+    # 기본 설정
+    SERVICES = {
+        "product": os.getenv("PRODUCT_SERVICE_URL", "http://localhost:8001"),
+        "crawling": os.getenv("CRAWLING_SERVICE_URL", "http://localhost:8002"),
+        "marketplace": os.getenv("MARKETPLACE_SERVICE_URL", "http://localhost:8003"),
+    }
+    service_configs = None
 
 @app.get("/")
 async def root():
     """루트 엔드포인트"""
-    return {
-        "service": "AutoSelling API Gateway",
-        "version": "1.0.0",
-        "status": "running",
-        "services": {
-            name: {"url": url, "status": "unknown"}
-            for name, url in SERVICES.items()
+    service_status = {}
+    
+    if USE_SHARED_LIB:
+        for name, url in SERVICES.items():
+            try:
+                client = ServiceClientFactory.get_client(name, url, timeout=5.0)
+                is_healthy = await client.health_check()
+                service_status[name] = {
+                    "url": url,
+                    "status": "healthy" if is_healthy else "unhealthy"
+                }
+            except:
+                service_status[name] = {
+                    "url": url,
+                    "status": "unknown"
+                }
+        
+        return {
+            "service": "AutoSelling API Gateway",
+            "version": "1.0.0",
+            "status": "running",
+            "environment": config.ENV if hasattr(config, 'ENV') else "development",
+            "services": service_status,
+            "routes_count": len(ROUTES) if USE_SHARED_LIB else 0
         }
-    }
+    else:
+        return {
+            "service": "AutoSelling API Gateway",
+            "version": "1.0.0",
+            "status": "running",
+            "services": {
+                name: {"url": url, "status": "unknown"}
+                for name, url in SERVICES.items()
+            }
+        }
 
 @app.get("/api/test")
 async def test():
@@ -88,52 +139,108 @@ async def health():
     }
 
 async def proxy_to_service(service: str, path: str, request: Request):
-    """서비스로 요청 프록시"""
+    """서비스로 요청 프록시 (개선된 버전)"""
     if service not in SERVICES:
         logger.error(f"Service '{service}' not found in SERVICES")
         raise HTTPException(status_code=404, detail=f"Service '{service}' not found")
     
-    service_url = SERVICES[service]
-    target_url = f"{service_url}/api/{path}"
+    # 서비스 클라이언트 사용 (공통 라이브러리 사용 가능한 경우)
+    if USE_SHARED_LIB and service_configs:
+        service_config = service_configs[service]
+        client = ServiceClientFactory.get_client(
+            service_name=service,
+            base_url=service_config.url,
+            timeout=service_config.timeout
+        )
+    else:
+        # 기본 HTTP 클라이언트 사용
+        service_url = SERVICES[service]
+        target_url = f"{service_url}/api/{path}"
+        
+        if request.url.query:
+            target_url += f"?{request.url.query}"
+        
+        body = None
+        if request.method in ["POST", "PUT", "PATCH"]:
+            body = await request.body()
+        
+        headers = dict(request.headers)
+        headers.pop("host", None)
+        headers.pop("content-length", None)
+        
+        try:
+            async with httpx.AsyncClient(timeout=30.0) as client:
+                response = await client.request(
+                    method=request.method,
+                    url=target_url,
+                    headers=headers,
+                    content=body
+                )
+                return JSONResponse(
+                    content=response.json() if response.headers.get("content-type", "").startswith("application/json") else {"data": response.text},
+                    status_code=response.status_code,
+                    headers=dict(response.headers)
+                )
+        except httpx.TimeoutException:
+            raise HTTPException(status_code=504, detail="Service timeout")
+        except httpx.RequestError as e:
+            raise HTTPException(status_code=502, detail=f"Service unavailable: {str(e)}")
     
-    # 쿼리 파라미터 포함
-    if request.url.query:
-        target_url += f"?{request.url.query}"
+    # 공통 라이브러리 사용하는 경우 계속
     
-    logger.info(f"Proxying request to: {target_url}")
+        # 경로 구성
+        target_path = f"/api/{path}" if not path.startswith("/") else path
     
-    # 요청 본문 읽기
-    body = None
-    if request.method in ["POST", "PUT", "PATCH"]:
-        body = await request.body()
-    
-    # 헤더 복사 (인증 헤더 등)
-    headers = dict(request.headers)
-    headers.pop("host", None)
-    headers.pop("content-length", None)
-    
-    try:
-        async with httpx.AsyncClient(timeout=30.0) as client:
-            response = await client.request(
-                method=request.method,
-                url=target_url,
-                headers=headers,
-                content=body
-            )
+        # 쿼리 파라미터 파싱
+        params = dict(request.query_params) if request.query_params else None
+        
+        # 요청 본문 읽기
+        json_data = None
+        if request.method in ["POST", "PUT", "PATCH"]:
+            try:
+                json_data = await request.json()
+            except:
+                pass
+        
+        # 헤더 복사 (인증 헤더 등)
+        headers = dict(request.headers)
+        headers.pop("host", None)
+        headers.pop("content-length", None)
+        
+        try:
+            start_time = time.time()
             
-            logger.info(f"Response from {service}: status={response.status_code}")
+            # HTTP 메서드에 따라 요청
+            if request.method == "GET":
+                response_data = await client.get(target_path, headers=headers, params=params)
+            elif request.method == "POST":
+                response_data = await client.post(target_path, json_data=json_data, headers=headers, params=params)
+            elif request.method == "PUT":
+                response_data = await client.put(target_path, json_data=json_data, headers=headers, params=params)
+            elif request.method == "DELETE":
+                response_data = await client.delete(target_path, headers=headers, params=params)
+            elif request.method == "PATCH":
+                response_data = await client.patch(target_path, json_data=json_data, headers=headers, params=params)
+            else:
+                raise HTTPException(status_code=405, detail="Method not allowed")
             
-            return JSONResponse(
-                content=response.json() if response.headers.get("content-type", "").startswith("application/json") else {"data": response.text},
-                status_code=response.status_code,
-                headers=dict(response.headers)
-            )
-    except httpx.TimeoutException:
-        logger.error(f"Timeout when calling {service} at {target_url}")
-        raise HTTPException(status_code=504, detail="Service timeout")
-    except httpx.RequestError as e:
-        logger.error(f"Request error to {service} at {target_url}: {str(e)}")
-        raise HTTPException(status_code=502, detail=f"Service unavailable: {str(e)}")
+            process_time = time.time() - start_time
+            logger.info(f"Proxied {request.method} {target_path} to {service} - Time: {process_time:.3f}s")
+            
+            return JSONResponse(content=response_data)
+            
+        except ServiceTimeoutException as e:
+            logger.error(f"Timeout when calling {service}: {str(e)}")
+            raise HTTPException(status_code=504, detail="Service timeout")
+        except ServiceUnavailableException as e:
+            logger.error(f"Service unavailable: {service}: {str(e)}")
+            raise HTTPException(status_code=503, detail="Service unavailable")
+        except ServiceCommunicationException as e:
+            logger.error(f"Communication error with {service}: {str(e)}")
+            raise HTTPException(status_code=502, detail="Service communication error")
+        except Exception as e:
+            logger.error(f"Unexpected error proxying to {service}: {str(e)}")
+            raise HTTPException(status_code=500, detail="Internal server error")
 
 @app.get("/api/products")
 async def get_products_proxy(request: Request):
@@ -158,6 +265,11 @@ async def proxy_request(service: str, path: str, request: Request):
     # products는 별도 라우트로 처리되므로 제외
     if service == "products":
         raise HTTPException(status_code=404, detail="Use /api/products instead")
+    
+    # meta 서비스는 product 서비스로 라우팅
+    if service == "meta":
+        return await proxy_to_service("product", f"meta/{path}", request)
+    
     return await proxy_to_service(service, path, request)
 
 if __name__ == "__main__":

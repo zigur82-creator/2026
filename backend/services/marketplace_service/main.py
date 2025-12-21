@@ -9,7 +9,14 @@ from typing import List, Optional, Dict
 import os
 import httpx
 import logging
+import hashlib
+import time
+from collections import defaultdict
 logger = logging.getLogger(__name__)
+
+# 중복 요청 방지를 위한 캐시 (요청 해시 -> 타임스탬프)
+_request_cache = defaultdict(lambda: {'timestamp': 0, 'response': None})
+_CACHE_TTL = 1.0  # 1초 내 동일 요청은 캐시 사용
 
 # 쿠팡 API 유틸리티를 지연 로드 (모듈 로드 실패 방지)
 _coupang_utils = None
@@ -176,6 +183,27 @@ async def marketplace_proxy(path: str, request: Request):
                 }
             )
         
+        # GET 요청 중복 체크 (1초 내 동일 요청은 캐시된 응답 반환)
+        if request.method == "GET":
+            request_hash = hashlib.md5(
+                f"{request.method}:{path}:{request.url.query}".encode()
+            ).hexdigest()
+            
+            current_time = time.time()
+            cached = _request_cache.get(request_hash)
+            
+            if cached and (current_time - cached['timestamp']) < _CACHE_TTL and cached['response']:
+                logger.info(f"[프록시] 중복 GET 요청 감지, 캐시된 응답 반환: {path}")
+                return JSONResponse(
+                    content=cached['response'],
+                    status_code=200,
+                    headers={
+                        "Access-Control-Allow-Origin": "*",
+                        "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, PATCH, OPTIONS",
+                        "Access-Control-Allow-Headers": "*",
+                    }
+                )
+        
         # 요청 본문 읽기
         body = None
         if request.method in ["POST", "PUT", "PATCH"]:
@@ -246,13 +274,32 @@ async def marketplace_proxy(path: str, request: Request):
         logger.info(f"[프록시] Content-Type 헤더: {content_type or '(없음)'}")
         logger.debug(f"[프록시] 요청 헤더: {headers}")
         
-        # 요청 본문 로깅
+        # 요청 본문 로깅 (전체 JSON 표시)
         if body:
             try:
                 body_str = body.decode('utf-8') if isinstance(body, bytes) else str(body)
-                print(f"[프록시] 요청 본문 (처음 500자): {body_str[:500]}")
+                print(f"[프록시] 요청 본문 길이: {len(body)} bytes")
                 logger.info(f"[프록시] 요청 본문 길이: {len(body)} bytes")
-                logger.debug(f"[프록시] 요청 본문: {body_str[:500]}")
+                
+                # JSON 파싱하여 전체 본문 표시
+                try:
+                    import json
+                    body_json = json.loads(body_str)
+                    # 전체 JSON을 보기 좋게 포맷팅하여 출력
+                    body_json_formatted = json.dumps(body_json, ensure_ascii=False, indent=2)
+                    print(f"[프록시] 요청 본문 (전체 JSON):\n{body_json_formatted}")
+                    logger.info(f"[프록시] 요청 본문 (전체 JSON):\n{body_json_formatted}")
+                    
+                    # placeAddresses 포함 여부 확인
+                    if "placeAddresses" in body_json:
+                        print(f"[프록시] placeAddresses 포함됨: {json.dumps(body_json['placeAddresses'], ensure_ascii=False, indent=2)}")
+                        logger.info(f"[프록시] placeAddresses 포함됨: {json.dumps(body_json['placeAddresses'], ensure_ascii=False)}")
+                    else:
+                        print(f"[프록시] ⚠️ placeAddresses가 요청 본문에 없습니다!")
+                        logger.warning(f"[프록시] ⚠️ placeAddresses가 요청 본문에 없습니다!")
+                except json.JSONDecodeError:
+                    print(f"[프록시] 요청 본문 JSON 파싱 실패 (전체 본문 출력):\n{body_str}")
+                    logger.warning(f"[프록시] 요청 본문 JSON 파싱 실패")
             except Exception as e:
                 print(f"[프록시] 요청 본문 디코딩 실패: {e}")
                 logger.warning(f"[프록시] 요청 본문 디코딩 실패: {e}")
@@ -301,8 +348,22 @@ async def marketplace_proxy(path: str, request: Request):
             headers.pop("X-Coupang-Access-Key", None)
             headers.pop("X-Coupang-Secret-Key", None)
         
+        # 쿠팡 API Gateway 타임아웃 연장 헤더 추가
+        # 기본 API Gateway 응답시간은 3초이므로, X-Extended-Timeout 헤더로 연장
+        # 반품지 생성/수정 API는 처리 시간이 오래 걸릴 수 있으므로 90초로 설정
+        # 헤더는 HMAC 서명 생성 이후에 추가 (쿠팡 API Gateway 내부 헤더이므로 서명에 포함되지 않음)
+        # 헤더 값은 문자열로 전달 (밀리초 단위: 90000 = 90초)
+        headers["X-Extended-Timeout"] = "90000"
+        print(f"[프록시] X-Extended-Timeout 헤더 추가: 90초 (값: {headers['X-Extended-Timeout']})")
+        logger.info(f"[프록시] X-Extended-Timeout 헤더 추가: 90초 (값: {headers['X-Extended-Timeout']})")
+        # 최종 요청 헤더 확인 (X-Extended-Timeout 포함 여부 및 값 확인)
+        print(f"[프록시] 최종 요청 헤더에 X-Extended-Timeout 포함: {'X-Extended-Timeout' in headers}, 값: {headers.get('X-Extended-Timeout', 'N/A')}")
+        logger.info(f"[프록시] 최종 요청 헤더에 X-Extended-Timeout 포함: {'X-Extended-Timeout' in headers}, 값: {headers.get('X-Extended-Timeout', 'N/A')}")
+        logger.debug(f"[프록시] 최종 요청 헤더: {headers}")
+        
         # httpx를 사용하여 외부 API 호출
-        async with httpx.AsyncClient(timeout=30.0, follow_redirects=True) as client:
+        # 반품지 생성/수정 API는 처리 시간이 오래 걸릴 수 있으므로 타임아웃을 90초로 증가
+        async with httpx.AsyncClient(timeout=90.0, follow_redirects=True) as client:
             response = await client.request(
                 method=request.method,
                 url=target_url,
@@ -323,11 +384,21 @@ async def marketplace_proxy(path: str, request: Request):
             
             logger.info(f"프록시 응답: {response.status_code} (Content-Type: {response.headers.get('content-type', 'unknown')})")
             
-            # 400, 401, 403 오류의 경우 응답 본문 상세 로깅
-            if response.status_code in [400, 401, 403]:
-                # response_data에 이미 응답 본문이 포함되어 있음
-                print(f"[프록시] {response.status_code} 오류 응답 본문: {response_data}")
-                logger.error(f"[프록시] {response.status_code} 오류 응답 본문: {response_data}")
+            # 응답 본문 전체 JSON 표시
+            try:
+                import json
+                if isinstance(response_data, dict):
+                    response_json_formatted = json.dumps(response_data, ensure_ascii=False, indent=2)
+                    print(f"[프록시] 응답 본문 (전체 JSON):\n{response_json_formatted}")
+                    logger.info(f"[프록시] 응답 본문 (전체 JSON):\n{response_json_formatted}")
+                else:
+                    print(f"[프록시] 응답 본문: {response_data}")
+                    logger.info(f"[프록시] 응답 본문: {response_data}")
+            except Exception as e:
+                print(f"[프록시] 응답 본문 포맷팅 실패: {e}")
+                logger.warning(f"[프록시] 응답 본문 포맷팅 실패: {e}")
+                print(f"[프록시] 응답 본문 (원본): {response_data}")
+                logger.info(f"[프록시] 응답 본문 (원본): {response_data}")
             
             # 응답 헤더 필터링 및 CORS 헤더 추가
             response_headers = {
@@ -348,6 +419,16 @@ async def marketplace_proxy(path: str, request: Request):
                     "access-control-allow-headers",
                 ]:
                     response_headers[key] = value
+            
+            # GET 요청 성공 시 캐시에 저장
+            if request.method == "GET" and response.status_code == 200:
+                request_hash = hashlib.md5(
+                    f"{request.method}:{path}:{request.url.query}".encode()
+                ).hexdigest()
+                _request_cache[request_hash] = {
+                    'timestamp': time.time(),
+                    'response': response_data
+                }
             
             return JSONResponse(
                 content=response_data,

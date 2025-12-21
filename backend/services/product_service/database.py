@@ -116,8 +116,8 @@ engine = create_engine(
     f"mssql+pyodbc://{DB_USER}:{encoded_password}@{DB_SERVER}:{DB_PORT}/{DB_NAME}?driver=ODBC+Driver+17+for+SQL+Server",
     creator=create_pyodbc_connection,
     pool_pre_ping=True,
-    pool_size=5,
-    max_overflow=10,
+    pool_size=10,  # 연결 풀 크기 증가 (5 -> 10)
+    max_overflow=20,  # 오버플로우 증가 (10 -> 20)
     echo=False,
     pool_recycle=3600,
 )

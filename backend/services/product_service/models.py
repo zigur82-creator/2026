@@ -379,3 +379,45 @@ class Payment(Base):
     User = relationship("User", foreign_keys=[UserId], primaryjoin="Payment.UserId == User.Id")
     Plan = relationship("SubscriptionPlan", foreign_keys=[PlanId])
 
+class MetaSearchHistory(Base):
+    """메타정보 검색 히스토리"""
+    __tablename__ = "AS_MetaSearchHistory"
+    
+    Id = Column(Integer, primary_key=True, autoincrement=True)
+    CategoryId = Column(String(100), nullable=False)
+    CategoryName = Column(String(500), nullable=True)
+    SearchedAt = Column(DateTime, default=datetime.now, nullable=False)
+    CreatedAt = Column(DateTime, default=datetime.now, nullable=False)
+
+class CategoryRecommendationHistory(Base):
+    """카테고리 추천 검색 히스토리"""
+    __tablename__ = "AS_CategoryRecommendationHistory"
+    
+    Id = Column(Integer, primary_key=True, autoincrement=True)
+    ProductName = Column(String(500), nullable=False)
+    ProductDescription = Column(Text, nullable=True)
+    Brand = Column(String(200), nullable=True)
+    SellerSkuCode = Column(String(200), nullable=True)
+    Attributes = Column(Text, nullable=True)  # JSON 형식으로 저장
+    PredictedCategoryId = Column(String(100), nullable=True)
+    PredictedCategoryName = Column(String(500), nullable=True)
+    ResultType = Column(String(50), nullable=True)  # SUCCESS, FAILURE, INSUFFICIENT_INFORMATION
+    Comment = Column(Text, nullable=True)
+    SearchedAt = Column(DateTime, default=datetime.now, nullable=False)
+    CreatedAt = Column(DateTime, default=datetime.now, nullable=False)
+
+class Category(Base):
+    """카테고리 정보"""
+    __tablename__ = "AS_Categories"
+    
+    Id = Column(Integer, primary_key=True, autoincrement=True)
+    DisplayCategoryCode = Column(String(50), nullable=False)
+    Name = Column(String(500), nullable=False)
+    Status = Column(String(50), nullable=False)
+    ParentCategoryCode = Column(String(50), nullable=True)
+    MarketplaceType = Column(String(50), nullable=False, default='Coupang')
+    CategoryPath = Column(String(2000), nullable=True)
+    Level = Column(Integer, nullable=False, default=0)
+    CreatedAt = Column(DateTime, default=datetime.now, nullable=False)
+    UpdatedAt = Column(DateTime, default=datetime.now, onupdate=datetime.now, nullable=False)
+

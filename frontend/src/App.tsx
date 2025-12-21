@@ -1,26 +1,26 @@
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import loadable from '@loadable/component';
-import SchedulerList from './components/SchedulerList';
-import CrawlingHistory from './components/CrawlingHistory';
-import SystemLog from './components/SystemLog';
-import RoleList from './components/RoleList';
-import MenuList from './components/MenuList';
-import UserList from './components/UserList';
-import MarketplaceList from './components/MarketplaceList';
-import CrawlingSiteList from './components/CrawlingSiteList';
-import SellerDashboard from './components/SellerDashboard';
-import MarketplaceSettingList from './components/MarketplaceSettingList';
-import ApiTestPage from './components/ApiTestPage';
-import StoreProductRegistration from './components/StoreProductRegistration';
-import SubscriptionPlanList from './components/SubscriptionPlanList';
-import PaymentList from './components/PaymentList';
+import SchedulerList from './domains/product/components/SchedulerList';
+import CrawlingHistory from './domains/product/components/CrawlingHistory';
+import SystemLog from './domains/system/components/SystemLog';
+import RoleList from './domains/auth/components/RoleList';
+import MenuList from './domains/auth/components/MenuList';
+import UserList from './domains/auth/components/UserList';
+import MarketplaceList from './domains/marketplace/components/MarketplaceList';
+import CrawlingSiteList from './domains/product/components/CrawlingSiteList';
+import SellerDashboard from './domains/seller/components/SellerDashboard';
+import MarketplaceSettingList from './domains/marketplace/components/MarketplaceSettingList';
+import ApiTestPage from './domains/marketplace/components/ApiTestPage';
+import StoreProductRegistration from './domains/marketplace/components/StoreProductRegistration';
+import SubscriptionPlanList from './domains/payment/components/SubscriptionPlanList';
+import PaymentList from './domains/payment/components/PaymentList';
 import DefaultLayout from './layouts/DefaultLayout';
-import Login from './components/Login';
-import Signup from './components/Signup';
-import ProtectedRoute from './components/ProtectedRoute';
-import Skeleton, { TableRowSkeleton } from './components/base/Skeleton';
+import Login from './domains/auth/components/Login';
+import Signup from './domains/auth/components/Signup';
+import ProtectedRoute from './shared/components/ProtectedRoute';
+import Skeleton, { TableRowSkeleton } from './shared/components/base/Skeleton';
 import './App.css';
-import './components/ProductList.css';
+import './domains/product/components/ProductList.css';
 
 // ProductList 로딩 중 스켈레톤 UI
 function ProductListSkeleton() {
@@ -61,7 +61,7 @@ function ProductListSkeleton() {
 }
 
 // ProductList를 lazy loading으로 로드
-const ProductList = loadable(() => import('./components/ProductList'), {
+const ProductList = loadable(() => import('./domains/product/components/ProductList'), {
   fallback: <ProductListSkeleton />,
 });
 

@@ -1,7 +1,7 @@
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useState, useEffect, useMemo, useRef } from 'react';
-import type { MenuItemType } from '../../components/base/menu';
-import SliderMenu from '../../components/base/menu/SliderMenu';
+import type { MenuItemType } from '../../shared/components/base/menu';
+import SliderMenu from '../../shared/components/base/menu/SliderMenu';
 import {
   CaretRightOutlined,
   MenuOutlined,
@@ -31,7 +31,7 @@ import {
   BuildOutlined,
 } from '@ant-design/icons';
 import styled from 'styled-components';
-import { getMenus, type Menu } from '../../api/menu';
+import { getMenus, type Menu } from '../../domains/auth/api/menu';
 
 interface DefaultSideMenuProps {
   collapsed: boolean;

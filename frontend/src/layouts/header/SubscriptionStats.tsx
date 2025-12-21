@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { Typography, Spin, Tag } from 'antd';
 import { CrownOutlined } from '@ant-design/icons';
 import styled from 'styled-components';
-import apiClient from '../../api/client';
+import { apiClient } from '../../shared/api/client';
 
 const { Text } = Typography;
 
@@ -169,6 +169,8 @@ const StatsContent = styled.div`
 `;
 
 export default SubscriptionStats;
+
+
 
 
 
