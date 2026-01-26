@@ -11,6 +11,8 @@ import { getCoupangApiStructure } from './constants';
 import { getBaseUrl } from './utils';
 import type { MarketplaceSetting } from '../../api/marketplaceSetting';
 import type { StoreDetail } from './types';
+import { toast } from 'react-toastify';
+import { Toast } from '../../../../shared/components/base';
 
 const { Text, Title } = Typography;
 
@@ -97,12 +99,24 @@ const CategoryValidation: React.FC<CategoryValidationProps> = ({
       if (error?.response) {
         const status = error.response.status;
         const data = error.response.data;
-        const responseMessage = data?.message || data?.error?.message || data?.error;
+        
+        // 다양한 응답 구조에서 메시지 추출
+        const responseMessage = 
+          data?.message || 
+          data?.error?.message || 
+          data?.error || 
+          data?.detail ||
+          data?.data?.message ||
+          (typeof data === 'string' ? data : null);
         
         if (status === 400) {
           errorMessage = responseMessage || '올바른 노출 카테고리코드를 입력했는지 확인해주세요.';
         } else if (status === 404) {
           errorMessage = responseMessage || '카테고리를 찾을 수 없습니다.';
+        } else if (status === 401 || status === 403) {
+          errorMessage = responseMessage || '인증에 실패했습니다. API 키를 확인해주세요.';
+        } else if (status >= 500) {
+          errorMessage = responseMessage || '서버 오류가 발생했습니다. 잠시 후 다시 시도해주세요.';
         } else {
           errorMessage = responseMessage || `카테고리 유효성 검사에 실패했습니다. (상태 코드: ${status})`;
         }
@@ -110,7 +124,11 @@ const CategoryValidation: React.FC<CategoryValidationProps> = ({
         errorMessage = error.message;
       }
       
-      message.error(errorMessage);
+      // 토스트로 에러 메시지 표시 (우측 상단)
+      toast.error(errorMessage, {
+        position: 'top-right',
+        autoClose: 5000,
+      });
     } finally {
       setLoading(false);
     }
@@ -124,8 +142,10 @@ const CategoryValidation: React.FC<CategoryValidationProps> = ({
             <Text>{breadcrumb || `${selectedStore?.marketplace_name || ''} > 카테고리 > 카테고리 유효성 검사`}</Text>
             <Tooltip 
               title="해당 노출 카테고리가 현재 사용 가능한지 체크합니다. 카테고리 리뉴얼 등으로 인해 사용 중인 카테고리가 사용하지 않는 카테고리로 변경될 수 있습니다. 최하단 카테고리 코드(leaf)만 입력 가능합니다."
-              overlayStyle={{ maxWidth: '400px' }}
-              overlayInnerStyle={{ padding: '8px 24px', lineHeight: '1.6' }}
+              styles={{ 
+                root: { maxWidth: '400px' },
+                body: { padding: '8px 24px', lineHeight: '1.6' }
+              }}
             >
               <QuestionCircleOutlined style={{ color: '#999', cursor: 'help' }} />
             </Tooltip>
@@ -196,6 +216,9 @@ const CategoryValidation: React.FC<CategoryValidationProps> = ({
           )}
         </div>
       </TableWrapper>
+      
+      {/* Toast 알림 */}
+      <Toast position="top-right" autoClose={5000} />
     </PageLayout>
   );
 };

@@ -319,8 +319,10 @@ const MetaInformationManagement: React.FC<MetaInformationManagementProps> = ({
             <Text>{breadcrumb || `${selectedStore?.marketplace_name || ''} > 메타정보 검색`}</Text>
             <Tooltip 
               title="노출 카테고리코드(displayCategoryCode)를 이용하여 해당 카테고리에 속한 고시정보, 옵션, 구비서류, 인증정보 목록 등을 조회할 수 있습니다."
-              overlayStyle={{ maxWidth: '400px' }}
-              overlayInnerStyle={{ padding: '8px 24px', lineHeight: '1.6' }}
+              styles={{ 
+                root: { maxWidth: '400px' },
+                body: { padding: '8px 24px', lineHeight: '1.6' }
+              }}
             >
               <QuestionCircleOutlined style={{ color: '#999', cursor: 'help' }} />
             </Tooltip>

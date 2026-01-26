@@ -7,6 +7,8 @@ from sqlalchemy.orm import joinedload
 from typing import Optional
 from datetime import datetime, timedelta
 import logging
+import httpx
+import os
 
 from database import get_db
 from models import (
@@ -447,6 +449,146 @@ async def delete_user_marketplace_setting(
         raise HTTPException(status_code=500, detail=str(e))
 
 
+@router.get("/marketplace-settings/{setting_id}/inflow-status")
+async def get_marketplace_inflow_status(
+    setting_id: int,
+    current_user: Optional[User] = Depends(require_auth),
+    db: Session = Depends(get_db)
+):
+    """마켓플레이스 상품 등록 현황 조회 (쿠팡 API)"""
+    try:
+        # 사용자의 마켓플레이스 설정 조회
+        setting = db.query(UserMarketplaceSetting).options(
+            joinedload(UserMarketplaceSetting.MarketplaceSite)
+        ).filter(
+            UserMarketplaceSetting.Id == setting_id,
+            UserMarketplaceSetting.UserId == current_user.Id
+        ).first()
+        
+        if not setting:
+            raise HTTPException(status_code=404, detail="마켓플레이스 설정을 찾을 수 없습니다.")
+        
+        # 쿠팡이 아닌 경우 또는 API 키가 없는 경우
+        if setting.MarketplaceSite.MarketplaceType != "Coupang":
+            return {
+                "success": True,
+                "data": {
+                    "vendorId": None,
+                    "restricted": False,
+                    "registeredCount": None,
+                    "permittedCount": None,
+                    "message": "쿠팡이 아닌 마켓플레이스는 지원하지 않습니다."
+                }
+            }
+        
+        if not setting.ApiKey or not setting.ApiSecret:
+            return {
+                "success": True,
+                "data": {
+                    "vendorId": None,
+                    "restricted": False,
+                    "registeredCount": None,
+                    "permittedCount": None,
+                    "message": "API 키가 등록되지 않았습니다."
+                }
+            }
+        
+        # 쿠팡 API 호출을 위한 HMAC 서명 생성
+        # marketplace_service의 유틸리티 사용
+        try:
+            import sys
+            import importlib.util
+            from pathlib import Path
+            # 현재 파일 위치: backend/services/product_service/routers/sellers_router.py
+            # 목표 위치: backend/services/marketplace_service/utils/coupang.py
+            current_file = Path(__file__).resolve()
+            # backend/services/product_service/routers -> backend/services
+            services_path = current_file.parent.parent.parent
+            coupang_utils_path = services_path / "marketplace_service" / "utils" / "coupang.py"
+            
+            if not coupang_utils_path.exists():
+                raise ImportError(f"쿠팡 API 유틸리티 파일을 찾을 수 없습니다: {coupang_utils_path}")
+            
+            # 직접 모듈 로드
+            spec = importlib.util.spec_from_file_location("coupang", coupang_utils_path)
+            coupang_module = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(coupang_module)
+            CoupangAPIUtils = coupang_module.CoupangAPIUtils
+        except Exception as e:
+            logger.error(f"쿠팡 API 유틸리티를 로드할 수 없습니다: {str(e)}")
+            import traceback
+            logger.error(traceback.format_exc())
+            raise HTTPException(status_code=500, detail=f"쿠팡 API 유틸리티를 로드할 수 없습니다: {str(e)}")
+        
+        # 쿠팡 API 경로 및 쿼리
+        api_path = "/v2/providers/seller_api/apis/api/v1/marketplace/seller-products/inflow-status"
+        query_str = ""
+        
+        # HMAC 서명 생성
+        authorization = CoupangAPIUtils.generate_hmac_signature(
+            method="GET",
+            path=api_path,
+            query=query_str,
+            body=None,
+            access_key=setting.ApiKey,
+            secret_key=setting.ApiSecret,
+            debug=False
+        )
+        
+        # 쿠팡 API 호출
+        base_url = os.getenv("COUPANG_API_BASE_URL", "https://api-gateway.coupang.com")
+        api_url = f"{base_url}{api_path}"
+        
+        headers = {
+            "Authorization": authorization,
+            "Content-Type": "application/json;charset=UTF-8"
+        }
+        
+        try:
+            async with httpx.AsyncClient(timeout=30.0) as client:
+                response = await client.get(api_url, headers=headers)
+                
+                if response.status_code == 200:
+                    response_data = response.json()
+                    if response_data.get("code") == "SUCCESS":
+                        return {
+                            "success": True,
+                            "data": response_data.get("data", {})
+                        }
+                    else:
+                        logger.warning(f"쿠팡 API 응답 오류: {response_data.get('message', 'Unknown error')}")
+                        return {
+                            "success": False,
+                            "data": {
+                                "vendorId": None,
+                                "restricted": False,
+                                "registeredCount": None,
+                                "permittedCount": None,
+                                "error": response_data.get("message", "Unknown error")
+                            }
+                        }
+                else:
+                    logger.error(f"쿠팡 API 호출 실패: {response.status_code} - {response.text}")
+                    raise HTTPException(
+                        status_code=response.status_code,
+                        detail=f"쿠팡 API 호출 실패: {response.text[:200]}"
+                    )
+        except httpx.TimeoutException:
+            logger.error("쿠팡 API 호출 타임아웃")
+            raise HTTPException(status_code=504, detail="쿠팡 API 호출 타임아웃")
+        except httpx.RequestError as e:
+            logger.error(f"쿠팡 API 호출 실패: {str(e)}")
+            raise HTTPException(status_code=502, detail=f"쿠팡 API 호출 실패: {str(e)}")
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error getting marketplace inflow status: {str(e)}")
+        import traceback
+        logger.error(traceback.format_exc())
+        raise HTTPException(status_code=500, detail=str(e))
+
+
 # ========== 등록된 상품 관리 ==========
 
 @router.get("/registered-products")
@@ -577,6 +719,125 @@ async def get_registered_product(
         raise
     except Exception as e:
         logger.error(f"Error getting registered product: {str(e)}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.get("/registered-products/{registered_product_id}/coupang-detail")
+async def get_coupang_product_detail(
+    registered_product_id: int,
+    current_user: Optional[User] = Depends(require_auth),
+    db: Session = Depends(get_db)
+):
+    """쿠팡 상품 상세 조회 (쿠팡 API)"""
+    try:
+        # 등록된 상품 조회
+        registered_product = db.query(RegisteredProduct).join(
+            UserMarketplaceSetting
+        ).options(
+            joinedload(UserMarketplaceSetting.MarketplaceSite)
+        ).filter(
+            RegisteredProduct.Id == registered_product_id,
+            UserMarketplaceSetting.UserId == current_user.Id
+        ).first()
+        
+        if not registered_product:
+            raise HTTPException(status_code=404, detail="등록된 상품을 찾을 수 없습니다.")
+        
+        # 쿠팡이 아닌 경우 또는 sellerProductId가 없는 경우
+        if registered_product.UserMarketplaceSetting.MarketplaceSite.MarketplaceType != "Coupang":
+            raise HTTPException(status_code=400, detail="쿠팡이 아닌 마켓플레이스는 지원하지 않습니다.")
+        
+        seller_product_id = registered_product.MarketplaceProductId
+        if not seller_product_id:
+            raise HTTPException(status_code=400, detail="마켓플레이스 상품 ID가 없습니다.")
+        
+        # 마켓플레이스 설정 조회
+        setting = registered_product.UserMarketplaceSetting
+        if not setting.ApiKey or not setting.ApiSecret:
+            raise HTTPException(status_code=400, detail="API 키가 등록되지 않았습니다.")
+        
+        # 쿠팡 API 호출을 위한 HMAC 서명 생성
+        try:
+            import sys
+            import importlib.util
+            from pathlib import Path
+            current_file = Path(__file__).resolve()
+            services_path = current_file.parent.parent.parent
+            coupang_utils_path = services_path / "marketplace_service" / "utils" / "coupang.py"
+            
+            if not coupang_utils_path.exists():
+                raise ImportError(f"쿠팡 API 유틸리티 파일을 찾을 수 없습니다: {coupang_utils_path}")
+            
+            spec = importlib.util.spec_from_file_location("coupang", coupang_utils_path)
+            coupang_module = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(coupang_module)
+            CoupangAPIUtils = coupang_module.CoupangAPIUtils
+        except Exception as e:
+            logger.error(f"쿠팡 API 유틸리티를 로드할 수 없습니다: {str(e)}")
+            import traceback
+            logger.error(traceback.format_exc())
+            raise HTTPException(status_code=500, detail=f"쿠팡 API 유틸리티를 로드할 수 없습니다: {str(e)}")
+        
+        # 쿠팡 API 경로
+        api_path = f"/v2/providers/seller_api/apis/api/v1/marketplace/seller-products/{seller_product_id}"
+        query_str = ""
+        
+        # HMAC 서명 생성
+        authorization = CoupangAPIUtils.generate_hmac_signature(
+            method="GET",
+            path=api_path,
+            query=query_str,
+            body=None,
+            access_key=setting.ApiKey,
+            secret_key=setting.ApiSecret,
+            debug=False
+        )
+        
+        # 쿠팡 API 호출
+        base_url = os.getenv("COUPANG_API_BASE_URL", "https://api-gateway.coupang.com")
+        api_url = f"{base_url}{api_path}"
+        
+        headers = {
+            "Authorization": authorization,
+            "Content-Type": "application/json;charset=UTF-8"
+        }
+        
+        try:
+            async with httpx.AsyncClient(timeout=30.0) as client:
+                response = await client.get(api_url, headers=headers)
+                
+                if response.status_code == 200:
+                    response_data = response.json()
+                    if response_data.get("code") == "SUCCESS":
+                        return {
+                            "success": True,
+                            "data": response_data.get("data", {})
+                        }
+                    else:
+                        logger.warning(f"쿠팡 API 응답 오류: {response_data.get('message', 'Unknown error')}")
+                        raise HTTPException(
+                            status_code=400,
+                            detail=f"쿠팡 API 오류: {response_data.get('message', 'Unknown error')}"
+                        )
+                else:
+                    logger.error(f"쿠팡 API 호출 실패: {response.status_code} - {response.text}")
+                    raise HTTPException(
+                        status_code=response.status_code,
+                        detail=f"쿠팡 API 호출 실패: {response.text[:200]}"
+                    )
+        except httpx.TimeoutException:
+            logger.error("쿠팡 API 호출 타임아웃")
+            raise HTTPException(status_code=504, detail="쿠팡 API 호출 타임아웃")
+        except httpx.RequestError as e:
+            logger.error(f"쿠팡 API 호출 실패: {str(e)}")
+            raise HTTPException(status_code=502, detail=f"쿠팡 API 호출 실패: {str(e)}")
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error getting coupang product detail: {str(e)}")
+        import traceback
+        logger.error(traceback.format_exc())
         raise HTTPException(status_code=500, detail=str(e))
 
 

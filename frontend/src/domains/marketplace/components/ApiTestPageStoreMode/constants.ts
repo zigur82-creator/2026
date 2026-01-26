@@ -169,6 +169,22 @@ export const getCoupangApiStructure = (): ApiCategory[] => {
         },
       ],
     },
+    {
+      id: 'product',
+      name: '상품',
+      apis: [
+        {
+          id: 'get-product',
+          name: '상품조회',
+          method: 'GET',
+          path: '/v2/providers/seller_api/apis/api/v1/marketplace/seller-products/{sellerProductId}',
+          description: '등록상품 ID(sellerProductId)로 등록된 상품의 정보를 조회합니다. 상품 가격/재고/판매상태 수정 시 필요한 옵션ID(vendorItemId)를 확인할 수 있습니다.',
+          requiredParams: [
+            { key: 'sellerProductId', description: '등록상품ID (상품 생성 시, 결과 값으로 획득한 ID)', required: true },
+          ],
+        },
+      ],
+    },
   ];
 };
 

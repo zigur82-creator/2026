@@ -17,6 +17,7 @@ import {
   type MarketplaceSetting,
   type MarketplaceSettingCreateRequest,
   type MarketplaceSettingUpdateRequest,
+  type InflowStatus,
 } from '../api/marketplaceSetting';
 import { getMarketplaceSites, type MarketplaceSite } from '../api/marketplace';
 import { PageLayout, PageHeader, TableActionBar, TableWrapper } from '../../../shared/components/layout';
@@ -41,12 +42,24 @@ const MarketplaceSettingList = () => {
   const [pageSize, setPageSize] = useState(10);
   const [sortField, setSortField] = useState<string | undefined>(undefined);
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc' | null>(null);
+  const [inflowStatuses, setInflowStatuses] = useState<Record<number, InflowStatus>>({});
+  const [loadingInflowStatuses, setLoadingInflowStatuses] = useState<Set<number>>(new Set());
 
   const fetchSettings = useCallback(async () => {
     try {
       setLoading(true);
       const response = await marketplaceSettingApi.getSettings();
       setSettings(response.data);
+      
+      // 쿠팡 설정에 대해서만 상품 등록 현황 조회
+      const coupangSettings = response.data.filter(
+        s => s.marketplace_type === 'Coupang' && s.has_api_key && s.has_api_secret
+      );
+      
+      // 각 설정에 대해 상품 등록 현황 조회
+      for (const setting of coupangSettings) {
+        fetchInflowStatus(setting.id);
+      }
     } catch (error) {
       console.error('마켓플레이스 설정 목록 조회 실패:', error);
       message.error('마켓플레이스 설정 목록을 불러오는데 실패했습니다.');
@@ -54,6 +67,45 @@ const MarketplaceSettingList = () => {
       setLoading(false);
     }
   }, []);
+
+  const fetchInflowStatus = useCallback(async (settingId: number) => {
+    if (loadingInflowStatuses.has(settingId)) {
+      return; // 이미 로딩 중이면 스킵
+    }
+    
+    try {
+      setLoadingInflowStatuses(prev => new Set(prev).add(settingId));
+      const response = await marketplaceSettingApi.getInflowStatus(settingId);
+      
+      if (response.success && response.data) {
+        setInflowStatuses(prev => ({
+          ...prev,
+          [settingId]: response.data,
+        }));
+        
+        // settings 상태도 업데이트
+        setSettings(prev => prev.map(s => 
+          s.id === settingId 
+            ? { 
+                ...s, 
+                restricted: response.data.restricted,
+                registeredCount: response.data.registeredCount,
+                permittedCount: response.data.permittedCount,
+              }
+            : s
+        ));
+      }
+    } catch (error) {
+      console.error(`상품 등록 현황 조회 실패 (설정 ID: ${settingId}):`, error);
+      // 에러가 발생해도 계속 진행 (조용히 실패)
+    } finally {
+      setLoadingInflowStatuses(prev => {
+        const newSet = new Set(prev);
+        newSet.delete(settingId);
+        return newSet;
+      });
+    }
+  }, [loadingInflowStatuses]);
 
   const fetchMarketplaceSites = useCallback(async () => {
     try {
@@ -401,6 +453,66 @@ const MarketplaceSettingList = () => {
         return (
           <div style={{ fontSize: '12px', color: '#000' }}>
             {record.api_secret || '-'}
+          </div>
+        );
+      },
+    },
+    {
+      key: 'restricted',
+      title: '생성 불가여부',
+      dataIndex: 'restricted',
+      width: 120,
+      align: 'center',
+      render: (_, record) => {
+        const status = inflowStatuses[record.id];
+        if (record.marketplace_type !== 'Coupang' || !record.has_api_key || !record.has_api_secret) {
+          return <span style={{ color: '#999' }}>-</span>;
+        }
+        if (loadingInflowStatuses.has(record.id)) {
+          return <span style={{ color: '#999' }}>조회 중...</span>;
+        }
+        if (!status && record.restricted === undefined) {
+          return <span style={{ color: '#999' }}>-</span>;
+        }
+        const isRestricted = status?.restricted ?? record.restricted ?? false;
+        return (
+          <Tag color={isRestricted ? 'error' : 'success'}>
+            {isRestricted ? '생성 불가' : '생성 가능'}
+          </Tag>
+        );
+      },
+    },
+    {
+      key: 'product_status',
+      title: '상태',
+      dataIndex: 'registeredCount',
+      width: 180,
+      align: 'center',
+      render: (_, record) => {
+        const status = inflowStatuses[record.id];
+        if (record.marketplace_type !== 'Coupang' || !record.has_api_key || !record.has_api_secret) {
+          return <span style={{ color: '#999' }}>-</span>;
+        }
+        if (loadingInflowStatuses.has(record.id)) {
+          return <span style={{ color: '#999' }}>조회 중...</span>;
+        }
+        if (!status && record.registeredCount === undefined) {
+          return <span style={{ color: '#999' }}>-</span>;
+        }
+        const registeredCount = status?.registeredCount ?? record.registeredCount ?? 0;
+        const permittedCount = status?.permittedCount ?? record.permittedCount ?? null;
+        
+        if (permittedCount === null) {
+          return (
+            <div style={{ fontSize: '13px' }}>
+              {registeredCount.toLocaleString()} / 제한없음
+            </div>
+          );
+        }
+        
+        return (
+          <div style={{ fontSize: '13px' }}>
+            {registeredCount.toLocaleString()} / {permittedCount.toLocaleString()}
           </div>
         );
       },

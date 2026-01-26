@@ -106,5 +106,13 @@ export const storeProductRegistrationApi = {
     const response = await apiClient.post(`/api/sellers/registered-products/${registeredProductId}/reregister`);
     return response.data;
   },
+
+  /**
+   * 쿠팡 상품 상세 조회
+   */
+  getCoupangProductDetail: async (registeredProductId: number): Promise<{ success: boolean; data: any }> => {
+    const response = await apiClient.get(`/api/sellers/registered-products/${registeredProductId}/coupang-detail`);
+    return response.data;
+  },
 };
 

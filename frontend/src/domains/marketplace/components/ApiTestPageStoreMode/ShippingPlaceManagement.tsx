@@ -420,8 +420,10 @@ const ShippingPlaceManagement: React.FC<ShippingPlaceManagementProps> = ({
                   ? '출고지 정보를 조회하고 관리할 수 있습니다. 출고지는 상품을 배송하는 물류센터의 정보를 포함합니다.'
                   : '반품지 정보를 조회하고 관리할 수 있습니다. 반품지는 고객이 반품한 상품을 받는 물류센터의 정보를 포함합니다.'
               }
-              overlayStyle={{ maxWidth: '400px' }}
-              overlayInnerStyle={{ padding: '8px 24px', lineHeight: '1.6' }}
+              styles={{ 
+                root: { maxWidth: '400px' },
+                body: { padding: '8px 24px', lineHeight: '1.6' }
+              }}
             >
               <QuestionCircleOutlined style={{ color: '#999', cursor: 'help' }} />
             </Tooltip>

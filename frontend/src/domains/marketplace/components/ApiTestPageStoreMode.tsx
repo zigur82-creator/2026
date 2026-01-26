@@ -13,7 +13,7 @@ import ShippingPlaceManagement from './ApiTestPageStoreMode/ShippingPlaceManagem
 import MetaInformationManagement from './ApiTestPageStoreMode/MetaInformationManagement';
 import CategoryListManagement from './ApiTestPageStoreMode/CategoryListManagement';
 import CategoryRecommendation from './ApiTestPageStoreMode/CategoryRecommendation';
-import CategoryValidation from './ApiTestPageStoreMode/CategoryValidation';
+import ProductInquiry from './ApiTestPageStoreMode/ProductInquiry';
 import InboundShippingPlaceModal from './ApiTestPageStoreMode/modals/InboundShippingPlaceModal';
 import ReturnFeeDetailModal from './ApiTestPageStoreMode/modals/ReturnFeeDetailModal';
 import { 
@@ -48,8 +48,8 @@ const ApiTestPageStoreMode = ({ initialSetting }: ApiTestPageStoreModeProps) => 
   const [showCategoryList, setShowCategoryList] = useState(false);
   // 카테고리 추천 상태
   const [showCategoryRecommendation, setShowCategoryRecommendation] = useState(false);
-  // 카테고리 유효성 검사 상태
-  const [showCategoryValidation, setShowCategoryValidation] = useState(false);
+  // 상품 조회 상태
+  const [showProductInquiry, setShowProductInquiry] = useState(false);
   const [inboundModalVisible, setInboundModalVisible] = useState(false);
   const [inboundModalMode, setInboundModalMode] = useState<'create' | 'edit'>('create');
   const [selectedInboundData, setSelectedInboundData] = useState<any>(null);
@@ -135,6 +135,7 @@ const ApiTestPageStoreMode = ({ initialSetting }: ApiTestPageStoreModeProps) => 
     setShowInboundList(false);
     setShowMetaList(false);
     setShowCategoryList(false);
+    setShowProductInquiry(false);
   };
 
   // 2뎁스 API 선택 핸들러
@@ -146,10 +147,9 @@ const ApiTestPageStoreMode = ({ initialSetting }: ApiTestPageStoreModeProps) => 
     // 상태 초기화
     setShowOutboundList(false);
     setShowInboundList(false);
-    setShowMetaList(false);
     setShowCategoryList(false);
     setShowCategoryRecommendation(false);
-    setShowCategoryValidation(false);
+    setShowProductInquiry(false);
     
     // 선택된 API에 따라 상태 설정
     if (selectedCategory === 'logistics' && apiId === 'outbound') {
@@ -162,8 +162,8 @@ const ApiTestPageStoreMode = ({ initialSetting }: ApiTestPageStoreModeProps) => 
       setShowMetaList(true);
     } else if (selectedCategory === 'category' && apiId === 'predict-category') {
       setShowCategoryRecommendation(true);
-    } else if (selectedCategory === 'category' && apiId === 'validate-category') {
-      setShowCategoryValidation(true);
+    } else if (selectedCategory === 'product' && apiId === 'get-product') {
+      setShowProductInquiry(true);
     }
   };
 
@@ -276,13 +276,13 @@ const ApiTestPageStoreMode = ({ initialSetting }: ApiTestPageStoreModeProps) => 
       );
     }
 
-    // 카테고리 유효성 검사 표시
-    if (showCategoryValidation) {
+    // 상품 조회 표시
+    if (showProductInquiry) {
       return (
-        <CategoryValidation
+        <ProductInquiry
           selectedStore={selectedStore}
           selectedStoreDetail={selectedStoreDetail}
-          breadcrumb={getBreadcrumb('카테고리', '카테고리 유효성 검사')}
+          breadcrumb={getBreadcrumb('상품', '상품조회')}
         />
       );
     }

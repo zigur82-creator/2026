@@ -48,3 +48,7 @@ ALTER INDEX ALL ON [dbo].[AS_Categories] REORGANIZE;
 PRINT 'AS_Categories 테이블 인덱스 조각 모음이 완료되었습니다.';
 
 
+
+
+
+

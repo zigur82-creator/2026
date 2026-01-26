@@ -155,7 +155,13 @@ async def proxy_to_service(service: str, path: str, request: Request):
     else:
         # 기본 HTTP 클라이언트 사용
         service_url = SERVICES[service]
-        target_url = f"{service_url}/api/{path}"
+        # path가 이미 /api로 시작하는지 확인
+        if path.startswith("/api/"):
+            target_url = f"{service_url}{path}"
+        else:
+            target_url = f"{service_url}/api/{path}"
+        
+        logger.info(f"[API Gateway] Proxying to: {target_url}")
         
         if request.url.query:
             target_url += f"?{request.url.query}"
@@ -176,20 +182,28 @@ async def proxy_to_service(service: str, path: str, request: Request):
                     headers=headers,
                     content=body
                 )
+                logger.info(f"[API Gateway] Response from {service}: {response.status_code}")
                 return JSONResponse(
                     content=response.json() if response.headers.get("content-type", "").startswith("application/json") else {"data": response.text},
                     status_code=response.status_code,
                     headers=dict(response.headers)
                 )
         except httpx.TimeoutException:
+            logger.error(f"[API Gateway] Timeout when calling {target_url}")
             raise HTTPException(status_code=504, detail="Service timeout")
         except httpx.RequestError as e:
+            logger.error(f"[API Gateway] Request error when calling {target_url}: {str(e)}")
             raise HTTPException(status_code=502, detail=f"Service unavailable: {str(e)}")
     
     # 공통 라이브러리 사용하는 경우 계속
     
-        # 경로 구성
-        target_path = f"/api/{path}" if not path.startswith("/") else path
+        # 경로 구성 (path가 이미 /api로 시작하는지 확인)
+        if path.startswith("/api/"):
+            target_path = path
+        elif path.startswith("/"):
+            target_path = f"/api{path}"
+        else:
+            target_path = f"/api/{path}"
     
         # 쿼리 파라미터 파싱
         params = dict(request.query_params) if request.query_params else None
@@ -262,15 +276,22 @@ async def get_product_proxy(product_id: int, request: Request):
 @app.api_route("/api/{service}/{path:path}", methods=["GET", "POST", "PUT", "DELETE", "PATCH"])
 async def proxy_request(service: str, path: str, request: Request):
     """서비스로 요청 프록시"""
+    logger.info(f"[API Gateway] Received request: {request.method} /api/{service}/{path}")
+    
     # products는 별도 라우트로 처리되므로 제외
     if service == "products":
         raise HTTPException(status_code=404, detail="Use /api/products instead")
     
     # meta 서비스는 product 서비스로 라우팅
     if service == "meta":
+        logger.info(f"[API Gateway] Routing meta/{path} to product service")
         return await proxy_to_service("product", f"meta/{path}", request)
     
-    return await proxy_to_service(service, path, request)
+    # sellers, admin 등은 모두 product 서비스로 라우팅
+    # service를 포함한 전체 경로 전달
+    full_path = f"{service}/{path}"
+    logger.info(f"[API Gateway] Routing {full_path} to product service")
+    return await proxy_to_service("product", full_path, request)
 
 if __name__ == "__main__":
     import uvicorn

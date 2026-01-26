@@ -18,6 +18,24 @@ export interface MarketplaceSetting {
   last_registered_at: string | null;
   created_at: string;
   updated_at: string;
+  // 상품 등록 현황 (옵셔널)
+  restricted?: boolean;
+  registeredCount?: number | null;
+  permittedCount?: number | null;
+}
+
+export interface InflowStatus {
+  vendorId: string | null;
+  restricted: boolean;
+  registeredCount: number | null;
+  permittedCount: number | null;
+  message?: string;
+  error?: string;
+}
+
+export interface InflowStatusResponse {
+  success: boolean;
+  data: InflowStatus;
 }
 
 export interface MarketplaceSettingDetail extends MarketplaceSetting {
@@ -119,6 +137,14 @@ export const marketplaceSettingApi = {
    */
   deleteSetting: async (settingId: number): Promise<{ success: boolean; message: string }> => {
     const response = await apiClient.delete(`/api/sellers/marketplace-settings/${settingId}`);
+    return response.data;
+  },
+
+  /**
+   * 마켓플레이스 상품 등록 현황 조회 (쿠팡 API)
+   */
+  getInflowStatus: async (settingId: number): Promise<InflowStatusResponse> => {
+    const response = await apiClient.get(`/api/sellers/marketplace-settings/${settingId}/inflow-status`);
     return response.data;
   },
 };

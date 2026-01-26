@@ -3,7 +3,7 @@
  */
 import React, { useState, useEffect } from 'react';
 import { Button, Space, message, Input, Form, Card, Typography, Tag, Divider, Flex, Tooltip } from 'antd';
-import { SearchOutlined, QuestionCircleOutlined, PlusOutlined, MinusCircleOutlined, ClockCircleOutlined, DeleteOutlined, DownOutlined, UpOutlined } from '@ant-design/icons';
+import { SearchOutlined, QuestionCircleOutlined, PlusOutlined, MinusCircleOutlined, ClockCircleOutlined, DeleteOutlined, DownOutlined, UpOutlined, CopyOutlined } from '@ant-design/icons';
 import { PageLayout, TableActionBar, TableWrapper } from '../../../../shared/components/layout';
 import DataTable from '../../../../shared/components/base/DataTable';
 import { apiClient } from '../../../../shared/api/client';
@@ -14,6 +14,9 @@ import { categoryRecommendationHistoryApi, type CategoryRecommendationHistory } 
 import type { MarketplaceSetting } from '../../api/marketplaceSetting';
 import type { StoreDetail } from './types';
 import { Empty } from 'antd';
+import ApiDetailModal from '../ApiDetailModal';
+import { toast } from 'react-toastify';
+import { Toast } from '../../../../shared/components/base';
 
 const { Text, Title } = Typography;
 const { TextArea } = Input;
@@ -46,13 +49,48 @@ const CategoryRecommendation: React.FC<CategoryRecommendationProps> = ({
   const [searchHistory, setSearchHistory] = useState<CategoryRecommendationHistory[]>([]);
   const [historyLoading, setHistoryLoading] = useState(false);
   const [optionsExpanded, setOptionsExpanded] = useState(false);
+  
+  // 상세보기 모달 관련 상태
+  const [detailModalVisible, setDetailModalVisible] = useState(false);
+  const [selectedDetailData, setSelectedDetailData] = useState<any>(null);
 
   // 검색 히스토리 조회
   const fetchSearchHistory = async () => {
     setHistoryLoading(true);
     try {
-      const response = await categoryRecommendationHistoryApi.getHistory({ limit: 10 });
-      setSearchHistory(response.data || []);
+      const response = await categoryRecommendationHistoryApi.getHistory({ limit: 100 });
+      const allHistory = response.data || [];
+      
+      // 같은 조건의 검색 중 가장 최근 것만 남기기
+      const uniqueHistory: CategoryRecommendationHistory[] = [];
+      const seenConditions = new Set<string>();
+      
+      // 시간순으로 정렬 (최신순)
+      const sortedHistory = [...allHistory].sort((a, b) => {
+        const timeA = new Date(a.searched_at || a.created_at || 0).getTime();
+        const timeB = new Date(b.searched_at || b.created_at || 0).getTime();
+        return timeB - timeA; // 내림차순
+      });
+      
+      for (const history of sortedHistory) {
+        // 조건을 문자열로 변환하여 키 생성
+        const conditionKey = JSON.stringify({
+          product_name: history.product_name,
+          product_description: history.product_description || '',
+          brand: history.brand || '',
+          seller_sku_code: history.seller_sku_code || '',
+          attributes: history.attributes || {},
+        });
+        
+        // 이미 본 조건이 아니면 추가
+        if (!seenConditions.has(conditionKey)) {
+          seenConditions.add(conditionKey);
+          uniqueHistory.push(history);
+        }
+      }
+      
+      // 최대 10개만 표시
+      setSearchHistory(uniqueHistory.slice(0, 10));
     } catch (error: any) {
       console.error('검색 히스토리 조회 실패:', error);
       setSearchHistory([]);
@@ -222,7 +260,11 @@ const CategoryRecommendation: React.FC<CategoryRecommendationProps> = ({
         errorMessage = error.message;
       }
       
-      message.error(errorMessage);
+      // 토스트로 에러 메시지 표시 (우측 상단)
+      toast.error(errorMessage, {
+        position: 'top-right',
+        autoClose: 5000,
+      });
     } finally {
       setLoading(false);
     }
@@ -277,24 +319,52 @@ const CategoryRecommendation: React.FC<CategoryRecommendationProps> = ({
         title: '상품명',
         dataIndex: 'productName',
         width: 250,
-        align: 'left' as const,
+        align: 'center' as const,
         render: (value: string) => value || '-',
       },
       {
         key: 'predictedCategoryId',
         title: '추천 카테고리 ID',
         dataIndex: 'predictedCategoryId',
-        width: 150,
+        width: 200,
         align: 'center' as const,
-        render: (value: string) => value ? <Text code>{value}</Text> : '-',
+        render: (value: string) => {
+          if (!value) return '-';
+          return (
+            <Space>
+              <Text code>{value}</Text>
+              <Button
+                type="text"
+                size="small"
+                icon={<CopyOutlined />}
+                onClick={(e) => handleCopy(value, '카테고리 ID', e)}
+                style={{ padding: '0 4px' }}
+              />
+            </Space>
+          );
+        },
       },
       {
         key: 'predictedCategoryName',
         title: '추천 카테고리명',
         dataIndex: 'predictedCategoryName',
-        width: 300,
-        align: 'left' as const,
-        render: (value: string) => value || '-',
+        width: 350,
+        align: 'center' as const,
+        render: (value: string) => {
+          if (!value) return '-';
+          return (
+            <Space>
+              <Text>{value}</Text>
+              <Button
+                type="text"
+                size="small"
+                icon={<CopyOutlined />}
+                onClick={(e) => handleCopy(value, '카테고리명', e)}
+                style={{ padding: '0 4px' }}
+              />
+            </Space>
+          );
+        },
       },
       {
         key: 'resultType',
@@ -319,7 +389,8 @@ const CategoryRecommendation: React.FC<CategoryRecommendationProps> = ({
             type="link"
             onClick={(e) => {
               e.stopPropagation();
-              // 상세보기는 필요시 추가
+              setSelectedDetailData(record);
+              setDetailModalVisible(true);
             }}
           >
             상세보기
@@ -331,6 +402,39 @@ const CategoryRecommendation: React.FC<CategoryRecommendationProps> = ({
 
   const handleRowClick = (record: any) => {
     // 행 클릭 시 처리 (필요시 추가)
+  };
+
+  // 복사 기능
+  const handleCopy = async (text: string, type: string, e?: React.MouseEvent) => {
+    if (e) {
+      e.stopPropagation();
+    }
+    try {
+      // 클립보드 API 사용 시도
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(text);
+        toast.success(`${type}이(가) 클립보드에 복사되었습니다.`);
+      } else {
+        // 폴백: 텍스트 영역을 사용한 복사
+        const textArea = document.createElement('textarea');
+        textArea.value = text;
+        textArea.style.position = 'fixed';
+        textArea.style.left = '-999999px';
+        textArea.style.top = '-999999px';
+        document.body.appendChild(textArea);
+        textArea.focus();
+        textArea.select();
+        try {
+          document.execCommand('copy');
+          toast.success(`${type}이(가) 클립보드에 복사되었습니다.`);
+        } catch (err) {
+          toast.error('복사에 실패했습니다.');
+        }
+        document.body.removeChild(textArea);
+      }
+    } catch (err) {
+      toast.error('복사에 실패했습니다.');
+    }
   };
 
   // 배너 컴포넌트
@@ -391,8 +495,10 @@ const CategoryRecommendation: React.FC<CategoryRecommendationProps> = ({
               <Text>{breadcrumb || `${selectedStore?.marketplace_name || ''} > 카테고리 > 카테고리 추천`}</Text>
               <Tooltip 
                 title="상품정보(상품명, 브랜드, 속성 등)를 입력하면 해당 정보와 가장 일치하는 쿠팡 카테고리(displayCategoryCode)를 찾아서 제안해주는 서비스입니다. 최대한 상품 특성이 잘 나타날 수 있도록 상품명에 상품 정보를 상세하게 입력해주세요."
-                overlayStyle={{ maxWidth: '400px' }}
-                overlayInnerStyle={{ padding: '8px 24px', lineHeight: '1.6' }}
+                styles={{ 
+                  root: { maxWidth: '400px' },
+                  body: { padding: '8px 24px', lineHeight: '1.6' }
+                }}
               >
                 <QuestionCircleOutlined style={{ color: '#999', cursor: 'help' }} />
               </Tooltip>
@@ -410,8 +516,9 @@ const CategoryRecommendation: React.FC<CategoryRecommendationProps> = ({
                     onClick={() => setOptionsExpanded(!optionsExpanded)}
                     size="large"
                     style={{ 
-                      minWidth: '120px',
-                      height: '40px',
+                      minWidth: '150px',
+                      width: '150px',
+                      height: '48px',
                       padding: '23px 15px',
                       fontSize: '14px',
                       lineHeight: '22px',
@@ -433,97 +540,99 @@ const CategoryRecommendation: React.FC<CategoryRecommendationProps> = ({
                       onKeyPress={handleKeyPress}
                       prefix={<SearchOutlined style={{ color: '#bfbfbf' }} />}
                       size="large"
-                      style={{ width: '100%' }}
+                      style={{ width: '100%', height: '48px' }}
                       allowClear
-                      suffix={
-                        <Button
-                          type="primary"
-                          icon={<SearchOutlined />}
-                          onClick={handleSearch}
-                          loading={loading}
-                        >
-                          검색
-                        </Button>
-                      }
                     />
                   </Form.Item>
+                  <Button
+                    type="primary"
+                    icon={<SearchOutlined />}
+                    onClick={handleSearch}
+                    loading={loading}
+                    size="large"
+                    style={{ height: '48px', width: '120px' }}
+                  >
+                    검색
+                  </Button>
                 </Flex>
                 
                 {/* 옵션 상세 확장 영역 */}
                 {optionsExpanded && (
-                  <div style={{ marginTop: '12px', padding: '16px', backgroundColor: '#fafafa', borderRadius: '6px' }}>
-                    <Form.Item
-                      label="상품 상세설명"
-                      name="productDescription"
-                      labelCol={{ span: 6 }}
-                      wrapperCol={{ span: 18 }}
-                      style={{ marginBottom: '16px' }}
-                    >
-                      <TextArea 
-                        rows={4} 
-                        placeholder="상품에 대한 상세설명을 입력해주세요."
-                      />
-                    </Form.Item>
+                  <div style={{ margin: '30px 0 40px 0' }}>
+                    {/* 상품 상세설명 */}
+                    <Flex gap={12} align="flex-start" style={{ marginBottom: '16px' }}>
+                      <div style={{ width: '150px', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'flex-end', height: '40px' }}>
+                        <Text style={{ fontSize: '14px' }}>상품 상세설명</Text>
+                      </div>
+                      <Form.Item name="productDescription" style={{ marginBottom: 0, flex: 1 }}>
+                        <TextArea 
+                          rows={4} 
+                          placeholder="상품에 대한 상세설명을 입력해주세요."
+                          style={{ height: '120px', resize: 'none' }}
+                        />
+                      </Form.Item>
+                    </Flex>
 
-                    <Form.Item
-                      label="브랜드"
-                      name="brand"
-                      labelCol={{ span: 6 }}
-                      wrapperCol={{ span: 18 }}
-                      style={{ marginBottom: '16px' }}
-                    >
-                      <Input placeholder="브랜드명을 입력해주세요." />
-                    </Form.Item>
+                    {/* 브랜드 */}
+                    <Flex gap={12} align="flex-start" style={{ marginBottom: '16px' }}>
+                      <div style={{ width: '150px', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'flex-end', height: '40px' }}>
+                        <Text style={{ fontSize: '14px' }}>브랜드</Text>
+                      </div>
+                      <Form.Item name="brand" style={{ marginBottom: 0, flex: 1 }}>
+                        <Input placeholder="브랜드명을 입력해주세요." size="large" />
+                      </Form.Item>
+                    </Flex>
 
-                    <Form.Item
-                      label="판매자 상품코드"
-                      name="sellerSkuCode"
-                      labelCol={{ span: 6 }}
-                      wrapperCol={{ span: 18 }}
-                      style={{ marginBottom: '16px' }}
-                    >
-                      <Input placeholder="판매자상품코드(업체상품코드)를 입력해주세요." />
-                    </Form.Item>
+                    {/* 판매자 상품코드 */}
+                    <Flex gap={12} align="flex-start" style={{ marginBottom: '16px' }}>
+                      <div style={{ width: '150px', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'flex-end', height: '40px' }}>
+                        <Text style={{ fontSize: '14px' }}>판매자 상품코드</Text>
+                      </div>
+                      <Form.Item name="sellerSkuCode" style={{ marginBottom: 0, flex: 1 }}>
+                        <Input placeholder="판매자상품코드(업체상품코드)를 입력해주세요." size="large" />
+                      </Form.Item>
+                    </Flex>
 
-                    <Form.Item 
-                      label="상품속성정보" 
-                      tooltip="상품의 속성 정보를 키-값 쌍으로 입력할 수 있습니다. 예: 색상=빨강, 사이즈=L"
-                      labelCol={{ span: 6 }}
-                      wrapperCol={{ span: 18 }}
-                    >
-                      <Form.List name="attributes">
-                        {(fields, { add, remove }) => (
-                          <>
-                            {fields.map(({ key, name, ...restField }) => (
-                              <Space key={key} style={{ display: 'flex', marginBottom: 8 }} align="baseline">
-                                <Form.Item
-                                  {...restField}
-                                  name={[name, 'key']}
-                                  rules={[{ required: false, message: '속성명을 입력해주세요.' }]}
-                                  style={{ marginBottom: 0 }}
-                                >
-                                  <Input placeholder="속성명 (예: 색상)" style={{ width: '150px' }} />
-                                </Form.Item>
-                                <Form.Item
-                                  {...restField}
-                                  name={[name, 'value']}
-                                  rules={[{ required: false, message: '속성값을 입력해주세요.' }]}
-                                  style={{ marginBottom: 0 }}
-                                >
-                                  <Input placeholder="속성값 (예: 빨강)" style={{ width: '150px' }} />
-                                </Form.Item>
-                                <MinusCircleOutlined onClick={() => remove(name)} style={{ color: '#ff4d4f', cursor: 'pointer' }} />
-                              </Space>
-                            ))}
-                            <Form.Item style={{ marginBottom: 0 }}>
-                              <Button type="dashed" onClick={() => add()} block icon={<PlusOutlined />}>
-                                속성 추가
-                              </Button>
-                            </Form.Item>
-                          </>
-                        )}
-                      </Form.List>
-                    </Form.Item>
+                    {/* 상품속성정보 */}
+                    <Flex gap={12} align="flex-start">
+                      <div style={{ width: '150px', flexShrink: 0, display: 'flex', alignItems: 'flex-start', justifyContent: 'flex-end', paddingTop: '8px' }}>
+                        <Text style={{ fontSize: '14px' }}>상품속성정보</Text>
+                      </div>
+                      <Form.Item style={{ marginBottom: 0, flex: 1 }}>
+                        <Form.List name="attributes">
+                          {(fields, { add, remove }) => (
+                            <>
+                              {fields.map(({ key, name, ...restField }) => (
+                                <Space key={key} style={{ display: 'flex', marginBottom: 8 }} align="baseline">
+                                  <Form.Item
+                                    {...restField}
+                                    name={[name, 'key']}
+                                    rules={[{ required: false, message: '속성명을 입력해주세요.' }]}
+                                    style={{ marginBottom: 0 }}
+                                  >
+                                    <Input placeholder="속성명 (예: 색상)" style={{ width: '150px' }} />
+                                  </Form.Item>
+                                  <Form.Item
+                                    {...restField}
+                                    name={[name, 'value']}
+                                    rules={[{ required: false, message: '속성값을 입력해주세요.' }]}
+                                    style={{ marginBottom: 0 }}
+                                  >
+                                    <Input placeholder="속성값 (예: 빨강)" style={{ width: '150px' }} />
+                                  </Form.Item>
+                                  <MinusCircleOutlined onClick={() => remove(name)} style={{ color: '#ff4d4f', cursor: 'pointer' }} />
+                                </Space>
+                              ))}
+                              <Form.Item style={{ marginBottom: 0 }}>
+                                <Button type="dashed" onClick={() => add()} block icon={<PlusOutlined />}>
+                                  속성 추가
+                                </Button>
+                              </Form.Item>
+                            </>
+                          )}
+                        </Form.List>
+                      </Form.Item>
+                    </Flex>
                   </div>
                 )}
               </Form>
@@ -571,31 +680,34 @@ const CategoryRecommendation: React.FC<CategoryRecommendationProps> = ({
                         e.currentTarget.style.borderColor = '#d9d9d9';
                       }}
                     >
-                      <Space>
+                      {/* 좌측: 아이콘, 타이틀-설명 */}
+                      <Space align="center">
                         <ClockCircleOutlined style={{ color: '#1890ff' }} />
-                        <div>
+                        <div style={{ textAlign: 'left' }}>
                           <Text strong>{history.product_name}</Text>
                           {history.predicted_category_name && (
                             <Text type="secondary" style={{ marginLeft: '8px' }}>
                               → {history.predicted_category_name}
                             </Text>
                           )}
-                          {history.searched_at && (
-                            <div style={{ marginTop: '4px' }}>
-                              <Text type="secondary" style={{ fontSize: '12px' }}>
-                                {new Date(history.searched_at).toLocaleString('ko-KR')}
-                              </Text>
-                            </div>
-                          )}
                         </div>
                       </Space>
-                      <Button
-                        type="text"
-                        danger
-                        icon={<DeleteOutlined />}
-                        size="small"
-                        onClick={(e) => handleDeleteHistory(history.id, e)}
-                      />
+                      
+                      {/* 우측: 시간, 삭제 버튼 */}
+                      <Space align="center">
+                        {history.searched_at && (
+                          <Text type="secondary" style={{ fontSize: '12px' }}>
+                            {new Date(history.searched_at).toLocaleString('ko-KR')}
+                          </Text>
+                        )}
+                        <Button
+                          type="text"
+                          danger
+                          icon={<DeleteOutlined />}
+                          size="small"
+                          onClick={(e) => handleDeleteHistory(history.id, e)}
+                        />
+                      </Space>
                     </div>
                   ))}
                 </div>
@@ -632,6 +744,20 @@ const CategoryRecommendation: React.FC<CategoryRecommendationProps> = ({
           </div>
         </TableWrapper>
       </PageLayout>
+
+      {/* 상세 모달 */}
+      <ApiDetailModal
+        visible={detailModalVisible}
+        onClose={() => {
+          setDetailModalVisible(false);
+          setSelectedDetailData(null);
+        }}
+        data={selectedDetailData}
+        type="meta"
+      />
+      
+      {/* Toast 알림 */}
+      <Toast position="top-right" autoClose={3000} />
     </div>
   );
 };

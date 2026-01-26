@@ -11,8 +11,8 @@ import type { Product } from '../../product/api/product';
 import { DataTable, TableSelect } from '../../../shared/components/base';
 import type { Column, TableSelectOption } from '../../../shared/components/base';
 import { PageLayout, PageHeader, TableActionBar, TableWrapper, ScrollToTopButton } from '../../../shared/components/layout';
-import { Typography, Tooltip } from 'antd';
-import { QuestionCircleOutlined } from '@ant-design/icons';
+import { Typography, Tooltip, Modal, Button, message, Spin, Descriptions, Tag, Collapse } from 'antd';
+import { QuestionCircleOutlined, EyeOutlined } from '@ant-design/icons';
 import './StoreProductRegistration.css';
 
 const { Text } = Typography;
@@ -32,6 +32,10 @@ export default function StoreProductRegistration() {
   const [sortBy, setSortBy] = useState('CreatedAt');
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc' | null>('desc');
   const tableWrapperRef = useRef<HTMLDivElement>(null);
+  const [detailModalVisible, setDetailModalVisible] = useState(false);
+  const [selectedProductId, setSelectedProductId] = useState<number | null>(null);
+  const [productDetail, setProductDetail] = useState<any>(null);
+  const [loadingDetail, setLoadingDetail] = useState(false);
 
   // 마켓플레이스 설정 목록 로드
   useEffect(() => {
@@ -159,6 +163,32 @@ export default function StoreProductRegistration() {
     return fieldMap[sortBy] || sortBy;
   };
 
+  const handleViewDetail = async (record: RegisteredProduct) => {
+    if (!record.marketplace_product_id || record.marketplace_type !== 'Coupang') {
+      message.warning('쿠팡 상품만 상세 정보를 조회할 수 있습니다.');
+      return;
+    }
+
+    setSelectedProductId(record.id);
+    setDetailModalVisible(true);
+    setProductDetail(null);
+    setLoadingDetail(true);
+
+    try {
+      const response = await storeProductRegistrationApi.getCoupangProductDetail(record.id);
+      if (response.success) {
+        setProductDetail(response.data);
+      } else {
+        message.error('상품 상세 정보를 불러오는데 실패했습니다.');
+      }
+    } catch (error: any) {
+      console.error('상품 상세 조회 실패:', error);
+      message.error(error?.response?.data?.detail || '상품 상세 정보를 불러오는데 실패했습니다.');
+    } finally {
+      setLoadingDetail(false);
+    }
+  };
+
   const columns: Column<RegisteredProduct>[] = [
     {
       key: 'no',
@@ -261,6 +291,25 @@ export default function StoreProductRegistration() {
         <div style={{ fontSize: '12px', color: value ? '#ff4d4f' : '#999' }}>
           {value || '-'}
         </div>
+      ),
+    },
+    {
+      key: 'actions',
+      title: '작업',
+      width: 100,
+      align: 'center',
+      fixed: 'right',
+      render: (_, record) => (
+        <Button
+          type="text"
+          size="small"
+          icon={<EyeOutlined />}
+          onClick={() => handleViewDetail(record)}
+          disabled={!record.marketplace_product_id || record.marketplace_type !== 'Coupang'}
+          title="상세보기"
+        >
+          상세보기
+        </Button>
       ),
     },
   ];
@@ -420,6 +469,137 @@ export default function StoreProductRegistration() {
 
         {/* 최상단 이동 버튼 */}
         <ScrollToTopButton onClick={scrollToTop} />
+
+        {/* 상품 상세보기 모달 */}
+        <Modal
+          title="상품 상세 정보"
+          open={detailModalVisible}
+          onCancel={() => {
+            setDetailModalVisible(false);
+            setProductDetail(null);
+            setSelectedProductId(null);
+          }}
+          width={1000}
+          footer={[
+            <Button key="close" onClick={() => {
+              setDetailModalVisible(false);
+              setProductDetail(null);
+              setSelectedProductId(null);
+            }}>
+              닫기
+            </Button>
+          ]}
+        >
+          <Spin spinning={loadingDetail}>
+            {productDetail ? (
+              <div style={{ maxHeight: '70vh', overflowY: 'auto' }}>
+                <Collapse
+                  items={[
+                    {
+                      key: 'basic',
+                      label: '기본 정보',
+                      children: (
+                        <Descriptions column={2} bordered size="small">
+                          <Descriptions.Item label="등록상품ID">{productDetail.sellerProductId}</Descriptions.Item>
+                          <Descriptions.Item label="상태">
+                            <Tag color={productDetail.statusName === '승인완료' ? 'success' : 'default'}>
+                              {productDetail.statusName}
+                            </Tag>
+                          </Descriptions.Item>
+                          <Descriptions.Item label="판매자ID">{productDetail.vendorId}</Descriptions.Item>
+                          <Descriptions.Item label="노출카테고리코드">{productDetail.displayCategoryCode}</Descriptions.Item>
+                          <Descriptions.Item label="등록상품명" span={2}>{productDetail.sellerProductName}</Descriptions.Item>
+                          <Descriptions.Item label="노출상품명" span={2}>{productDetail.displayProductName}</Descriptions.Item>
+                          <Descriptions.Item label="브랜드">{productDetail.brand}</Descriptions.Item>
+                          <Descriptions.Item label="제품명">{productDetail.generalProductName}</Descriptions.Item>
+                          <Descriptions.Item label="상품군">{productDetail.productGroup}</Descriptions.Item>
+                          <Descriptions.Item label="제조사">{productDetail.manufacture || '-'}</Descriptions.Item>
+                          <Descriptions.Item label="판매시작일시">{productDetail.saleStartedAt}</Descriptions.Item>
+                          <Descriptions.Item label="판매종료일시">{productDetail.saleEndedAt}</Descriptions.Item>
+                        </Descriptions>
+                      ),
+                    },
+                    {
+                      key: 'delivery',
+                      label: '배송 정보',
+                      children: (
+                        <Descriptions column={2} bordered size="small">
+                          <Descriptions.Item label="배송방법">{productDetail.deliveryMethod}</Descriptions.Item>
+                          <Descriptions.Item label="택배사 코드">{productDetail.deliveryCompanyCode || '-'}</Descriptions.Item>
+                          <Descriptions.Item label="배송비종류">{productDetail.deliveryChargeType}</Descriptions.Item>
+                          <Descriptions.Item label="기본배송비">{productDetail.deliveryCharge ? `${productDetail.deliveryCharge.toLocaleString()}원` : '-'}</Descriptions.Item>
+                          <Descriptions.Item label="조건부 무료배송 금액">{productDetail.freeShipOverAmount ? `${productDetail.freeShipOverAmount.toLocaleString()}원` : '-'}</Descriptions.Item>
+                          <Descriptions.Item label="초도반품배송비">{productDetail.deliveryChargeOnReturn ? `${productDetail.deliveryChargeOnReturn.toLocaleString()}원` : '-'}</Descriptions.Item>
+                          <Descriptions.Item label="도서산간 배송여부">{productDetail.remoteAreaDeliverable}</Descriptions.Item>
+                          <Descriptions.Item label="묶음 배송여부">{productDetail.unionDeliveryType}</Descriptions.Item>
+                          <Descriptions.Item label="출고지주소코드">{productDetail.outboundShippingPlaceCode || '-'}</Descriptions.Item>
+                        </Descriptions>
+                      ),
+                    },
+                    {
+                      key: 'return',
+                      label: '반품 정보',
+                      children: (
+                        <Descriptions column={2} bordered size="small">
+                          <Descriptions.Item label="반품지센터코드">{productDetail.returnCenterCode || '-'}</Descriptions.Item>
+                          <Descriptions.Item label="반품지담당자명">{productDetail.returnChargeName || '-'}</Descriptions.Item>
+                          <Descriptions.Item label="반품지연락처">{productDetail.companyContactNumber || '-'}</Descriptions.Item>
+                          <Descriptions.Item label="반품배송비">{productDetail.returnCharge ? `${productDetail.returnCharge.toLocaleString()}원` : '-'}</Descriptions.Item>
+                          <Descriptions.Item label="반품지주소" span={2}>{productDetail.returnAddress || '-'}</Descriptions.Item>
+                          <Descriptions.Item label="반품지주소상세" span={2}>{productDetail.returnAddressDetail || '-'}</Descriptions.Item>
+                        </Descriptions>
+                      ),
+                    },
+                    {
+                      key: 'items',
+                      label: `옵션 목록 (${productDetail.items?.length || 0}개)`,
+                      children: (
+                        <div>
+                          {productDetail.items?.map((item: any, index: number) => (
+                            <Collapse
+                              key={index}
+                              style={{ marginBottom: 8 }}
+                              items={[
+                                {
+                                  key: `item-${index}`,
+                                  label: `${item.itemName || `옵션 ${index + 1}`} - ${item.salePrice?.toLocaleString()}원`,
+                                  children: (
+                                    <Descriptions column={2} bordered size="small">
+                                      <Descriptions.Item label="업체상품옵션ID">{item.sellerProductItemId}</Descriptions.Item>
+                                      <Descriptions.Item label="옵션ID">{item.vendorItemId || '-'}</Descriptions.Item>
+                                      <Descriptions.Item label="옵션명">{item.itemName}</Descriptions.Item>
+                                      <Descriptions.Item label="상품상태">{item.offerCondition}</Descriptions.Item>
+                                      <Descriptions.Item label="할인율기준가">{item.originalPrice ? `${item.originalPrice.toLocaleString()}원` : '-'}</Descriptions.Item>
+                                      <Descriptions.Item label="판매가격">{item.salePrice ? `${item.salePrice.toLocaleString()}원` : '-'}</Descriptions.Item>
+                                      <Descriptions.Item label="판매가능수량">{item.maximumBuyCount}</Descriptions.Item>
+                                      <Descriptions.Item label="인당 최대 구매 수량">{item.maximumBuyForPerson || '제한없음'}</Descriptions.Item>
+                                      <Descriptions.Item label="기준출고일(일)">{item.outboundShippingTimeDay}일</Descriptions.Item>
+                                      <Descriptions.Item label="19세이상">{item.adultOnly}</Descriptions.Item>
+                                      <Descriptions.Item label="과세여부">{item.taxType}</Descriptions.Item>
+                                      <Descriptions.Item label="병행수입여부">{item.parallelImported}</Descriptions.Item>
+                                      <Descriptions.Item label="해외구매대행여부">{item.overseasPurchased}</Descriptions.Item>
+                                      <Descriptions.Item label="판매자상품코드">{item.externalVendorSku || '-'}</Descriptions.Item>
+                                      <Descriptions.Item label="바코드">{item.barcode || '-'}</Descriptions.Item>
+                                      <Descriptions.Item label="모델번호">{item.modelNo || '-'}</Descriptions.Item>
+                                    </Descriptions>
+                                  ),
+                                },
+                              ]}
+                            />
+                          ))}
+                        </div>
+                      ),
+                    },
+                  ]}
+                />
+              </div>
+            ) : !loadingDetail ? (
+              <div style={{ textAlign: 'center', padding: '40px' }}>
+                상품 정보를 불러올 수 없습니다.
+              </div>
+            ) : null}
+          </Spin>
+        </Modal>
       </div>
     </PageLayout>
   );
