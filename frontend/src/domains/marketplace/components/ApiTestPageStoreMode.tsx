@@ -3,17 +3,20 @@
  * 상단 탭: 카테고리 선택 (1뎁스) + API 선택 (2뎁스)
  * 하단: 선택한 API 테스트 영역
  */
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import {
   Flex,
   Empty,
+  Tree,
 } from 'antd';
+import type { DataNode } from 'antd/es/tree';
 import { marketplaceSettingApi, type MarketplaceSetting } from '../api/marketplaceSetting';
 import ShippingPlaceManagement from './ApiTestPageStoreMode/ShippingPlaceManagement';
 import MetaInformationManagement from './ApiTestPageStoreMode/MetaInformationManagement';
 import CategoryListManagement from './ApiTestPageStoreMode/CategoryListManagement';
 import CategoryRecommendation from './ApiTestPageStoreMode/CategoryRecommendation';
 import ProductInquiry from './ApiTestPageStoreMode/ProductInquiry';
+import GenericApiTest from './ApiTestPageStoreMode/GenericApiTest';
 import InboundShippingPlaceModal from './ApiTestPageStoreMode/modals/InboundShippingPlaceModal';
 import ReturnFeeDetailModal from './ApiTestPageStoreMode/modals/ReturnFeeDetailModal';
 import { 
@@ -33,6 +36,9 @@ const ApiTestPageStoreMode = ({ initialSetting }: ApiTestPageStoreModeProps) => 
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const [selectedApiId, setSelectedApiId] = useState<string | null>(null);
   const [userInfo, setUserInfo] = useState<UserInfo | null>(null);
+  const [expandedKeys, setExpandedKeys] = useState<React.Key[]>([]);
+  const treePanelRef = useRef<HTMLDivElement>(null);
+  const treeContainerRef = useRef<HTMLDivElement>(null);
   
   // 출고지 관리 상태
   const [showOutboundList, setShowOutboundList] = useState(false);
@@ -125,45 +131,90 @@ const ApiTestPageStoreMode = ({ initialSetting }: ApiTestPageStoreModeProps) => 
   }, [selectedStore]);
 
 
-  // 1뎁스 카테고리 선택 핸들러
-  const handleCategorySelect = (categoryId: string) => {
-    setSelectedCategory(categoryId);
-    setSelectedApiId(null);
-    
-    // 상태 초기화
-    setShowOutboundList(false);
-    setShowInboundList(false);
-    setShowMetaList(false);
-    setShowCategoryList(false);
-    setShowProductInquiry(false);
+
+  // API 구조 가져오기
+  const apiStructure = useMemo(() => getCoupangApiStructure(), []);
+
+  // 트리 데이터 생성
+  const treeData = useMemo<DataNode[]>(() => {
+    return apiStructure.map((category) => ({
+      title: (
+        <span>
+          {category.name}
+          <span style={{ marginLeft: '8px', color: '#8c8c8c', fontSize: '12px' }}>
+            ({category.apis.length})
+          </span>
+        </span>
+      ),
+      key: `category-${category.id}`,
+      children: category.apis.map((api) => ({
+        title: api.name,
+        key: `api-${category.id}-${api.id}`,
+        isLeaf: true,
+      })),
+    }));
+  }, [apiStructure]);
+
+  // 트리 확장/축소 핸들러
+  const handleTreeExpand = (expandedKeys: React.Key[]) => {
+    setExpandedKeys(expandedKeys);
   };
 
-  // 2뎁스 API 선택 핸들러
-  const handleApiSelect = (apiId: string) => {
-    if (!selectedCategory) return;
+  // 트리 선택 핸들러
+  const handleTreeSelect = (selectedKeys: React.Key[]) => {
+    if (selectedKeys.length === 0) {
+      setSelectedApiId(null);
+      return;
+    }
+
+    const selectedKey = selectedKeys[0] as string;
     
-    setSelectedApiId(apiId);
+    // 카테고리 노드 클릭 시 확장/축소 처리
+    if (selectedKey.startsWith('category-')) {
+      const categoryKey = selectedKey;
+      const isExpanded = expandedKeys.includes(categoryKey);
+      
+      if (isExpanded) {
+        // 확장되어 있으면 축소
+        setExpandedKeys(expandedKeys.filter(key => key !== categoryKey));
+      } else {
+        // 축소되어 있으면 확장
+        setExpandedKeys([...expandedKeys, categoryKey]);
+      }
+      // 카테고리 노드는 선택하지 않음
+      return;
+    }
     
-    // 상태 초기화
-    setShowOutboundList(false);
-    setShowInboundList(false);
-    setShowCategoryList(false);
-    setShowCategoryRecommendation(false);
-    setShowProductInquiry(false);
-    
-    // 선택된 API에 따라 상태 설정
-    if (selectedCategory === 'logistics' && apiId === 'outbound') {
-      setShowOutboundList(true);
-    } else if (selectedCategory === 'logistics' && apiId === 'inbound') {
-      setShowInboundList(true);
-    } else if (selectedCategory === 'category' && apiId === 'get-category-list') {
-      setShowCategoryList(true);
-    } else if (selectedCategory === 'category' && apiId === 'get-category-meta') {
-      setShowMetaList(true);
-    } else if (selectedCategory === 'category' && apiId === 'predict-category') {
-      setShowCategoryRecommendation(true);
-    } else if (selectedCategory === 'product' && apiId === 'get-product') {
-      setShowProductInquiry(true);
+    // API 노드 선택 처리
+    if (selectedKey.startsWith('api-')) {
+      const parts = selectedKey.replace('api-', '').split('-');
+      const categoryId = parts[0];
+      const apiId = parts.slice(1).join('-');
+      setSelectedCategory(categoryId);
+      setSelectedApiId(apiId);
+      
+      // 상태 초기화
+      setShowOutboundList(false);
+      setShowInboundList(false);
+      setShowCategoryList(false);
+      setShowCategoryRecommendation(false);
+      setShowProductInquiry(false);
+      setShowMetaList(false);
+      
+      // 선택된 API에 따라 상태 설정
+      if (categoryId === 'logistics' && apiId === 'outbound') {
+        setShowOutboundList(true);
+      } else if (categoryId === 'logistics' && apiId === 'inbound') {
+        setShowInboundList(true);
+      } else if (categoryId === 'category' && apiId === 'get-category-list') {
+        setShowCategoryList(true);
+      } else if (categoryId === 'category' && apiId === 'get-category-meta') {
+        setShowMetaList(true);
+      } else if (categoryId === 'category' && apiId === 'predict-category') {
+        setShowCategoryRecommendation(true);
+      } else if (categoryId === 'product' && apiId === 'get-product') {
+        setShowProductInquiry(true);
+      }
     }
   };
 
@@ -287,6 +338,37 @@ const ApiTestPageStoreMode = ({ initialSetting }: ApiTestPageStoreModeProps) => 
       );
     }
 
+    // 선택된 API가 있으면 GenericApiTest 컴포넌트 사용
+    if (selectedCategory && selectedApiId) {
+      const category = apiStructure.find(cat => cat.id === selectedCategory);
+      if (category) {
+        const api = category.apis.find(a => a.id === selectedApiId);
+        if (api) {
+          // 특별한 컴포넌트가 필요한 API가 아닌 경우 GenericApiTest 사용
+          const needsSpecialComponent = [
+            'outbound', 'inbound', 'get-category-list', 'get-category-meta', 
+            'predict-category', 'get-product'
+          ].includes(selectedApiId);
+          
+          if (!needsSpecialComponent) {
+            return (
+              <GenericApiTest
+                selectedStore={selectedStore}
+                selectedStoreDetail={selectedStoreDetail}
+                apiId={api.id}
+                apiName={api.name}
+                method={api.method}
+                path={api.path}
+                description={api.description}
+                requiredParams={api.requiredParams}
+                breadcrumb={getBreadcrumb(category.name, api.name)}
+              />
+            );
+          }
+        }
+      }
+    }
+
     // 기본: 빈 상태
     return (
       <Flex flex={1} align="center" justify="center" style={{ color: '#999', background: '#fff', borderRadius: '6px', border: '1px solid #d9d9d9' }}>
@@ -295,56 +377,79 @@ const ApiTestPageStoreMode = ({ initialSetting }: ApiTestPageStoreModeProps) => 
     );
   };
 
-  // API 구조 가져오기
-  const apiStructure = useMemo(() => getCoupangApiStructure(), []);
 
-  // 선택된 카테고리의 API 목록 가져오기
-  const selectedCategoryApis = useMemo(() => {
-    if (!selectedCategory) return [];
-    const category = apiStructure.find(cat => cat.id === selectedCategory);
-    return category ? category.apis : [];
-  }, [selectedCategory, apiStructure]);
+  // 선택된 트리 키 계산 (API 노드만)
+  const selectedTreeKeys = useMemo(() => {
+    const keys: string[] = [];
+    if (selectedCategory && selectedApiId) {
+      keys.push(`api-${selectedCategory}-${selectedApiId}`);
+    }
+    return keys;
+  }, [selectedCategory, selectedApiId]);
 
   return (
-    <Flex vertical flex={1} style={{ height: '100%', overflow: 'hidden' }}>
-      {/* 상단: 첫 번째 탭 바 - 카테고리 선택 (1뎁스) */}
+    <Flex flex={1} style={{ height: '100%', overflow: 'hidden', gap: '16px' }}>
+      {/* 왼쪽: 트리 패널 */}
       {selectedStore && (
-        <div className="api-test-top-tab-bar">
-          <div className="api-test-tab-container">
-            {apiStructure.map((category) => (
-              <button
-                key={category.id}
-                className={`api-test-tab ${selectedCategory === category.id ? 'active' : ''}`}
-                onClick={() => handleCategorySelect(category.id)}
-              >
-                {category.name}
-              </button>
-            ))}
+        <div 
+          ref={treePanelRef}
+          className="api-test-tree-panel"
+          style={{ 
+            height: '100%',
+            display: 'flex',
+            flexDirection: 'column',
+          }}
+        >
+          <div className="tree-header">
+            <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 600 }}>API 목록</h3>
+          </div>
+          <div 
+            ref={treeContainerRef}
+            style={{ 
+              flex: 1, 
+              minHeight: 0, 
+              overflow: 'auto',
+              position: 'relative',
+            }}
+            onWheel={(e) => {
+              // 트리 노드 위에서도 스크롤이 작동하도록 처리
+              const container = treeContainerRef.current;
+              if (container) {
+                const { scrollTop, scrollHeight, clientHeight } = container;
+                const isAtTop = scrollTop === 0;
+                const isAtBottom = scrollTop + clientHeight >= scrollHeight - 1;
+                const deltaY = e.deltaY;
+
+                // 위로 스크롤하려고 할 때 맨 위에 있으면 이벤트 전파 중지
+                if (deltaY < 0 && isAtTop) {
+                  e.stopPropagation();
+                  return;
+                }
+                // 아래로 스크롤하려고 할 때 맨 아래에 있으면 이벤트 전파 중지
+                if (deltaY > 0 && isAtBottom) {
+                  e.stopPropagation();
+                  return;
+                }
+              }
+            }}
+          >
+            <Tree
+              treeData={treeData}
+              selectedKeys={selectedTreeKeys}
+              expandedKeys={expandedKeys}
+              onSelect={handleTreeSelect}
+              onExpand={handleTreeExpand}
+              defaultExpandAll={false}
+              showLine={{ showLeafIcon: false }}
+              style={{
+                padding: '8px 0',
+              }}
+            />
           </div>
         </div>
       )}
 
-      {/* 상단: 두 번째 탭 바 - API 선택 (2뎁스) */}
-      {selectedStore && selectedCategory && (
-        <div className="api-test-second-tab-bar">
-          <div className="api-test-tab-container">
-            {selectedCategoryApis.map((api) => {
-              const isActive = selectedApiId === api.id;
-              return (
-                <button
-                  key={api.id}
-                  className={`api-test-tab ${isActive ? 'active' : ''}`}
-                  onClick={() => handleApiSelect(api.id)}
-                >
-                  {api.name}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      )}
-
-      {/* 하단: API 테스트 영역 */}
+      {/* 오른쪽: API 테스트 영역 */}
       <Flex
         vertical
         flex={1}
@@ -352,10 +457,11 @@ const ApiTestPageStoreMode = ({ initialSetting }: ApiTestPageStoreModeProps) => 
           minWidth: 0,
           overflow: 'hidden',
           height: '100%',
-          marginTop: '16px',
         }}
       >
-        {renderRightContent()}
+        <div className="api-test-content-panel">
+          {renderRightContent()}
+        </div>
         {/* 반품비 상세 모달 */}
         {showInboundList && selectedStore && (
           <ReturnFeeDetailModal

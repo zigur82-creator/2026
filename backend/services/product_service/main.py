@@ -1,6 +1,7 @@
 """
 Product Service - 상품 관리 마이크로서비스 (리팩토링 버전)
 """
+from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 import os
@@ -41,10 +42,45 @@ except Exception as e:
     logger.warning(f"Failed to create database tables (database may not be available): {str(e)}")
     logger.warning("Service will continue to run, but database operations may fail")
 
+# Lifespan 이벤트 핸들러
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """앱 시작 및 종료 시 실행되는 lifespan 이벤트 핸들러"""
+    # Startup
+    logger.info("백그라운드 스케줄러 시작 중...")
+    # 스케줄러 시작 및 등록
+    scheduler_ids = scheduler_service.start()
+    logger.info("백그라운드 스케줄러 시작 완료")
+    
+    # 서버가 완전히 시작된 후 최초 실행을 위해 백그라운드 태스크로 실행
+    if scheduler_ids:
+        async def run_initial_executions_delayed():
+            # 서버가 완전히 시작될 때까지 약간 대기
+            await asyncio.sleep(2)
+            logger.info("스케줄러 최초 실행 시작...")
+            try:
+                await scheduler_service.run_initial_executions(scheduler_ids)
+                logger.info("스케줄러 최초 실행 완료")
+            except Exception as e:
+                logger.error(f"스케줄러 최초 실행 실패: {e}")
+                import traceback
+                traceback.print_exc()
+        
+        # 백그라운드 태스크로 실행 (서버 시작을 블로킹하지 않음)
+        asyncio.create_task(run_initial_executions_delayed())
+    
+    yield
+    
+    # Shutdown
+    logger.info("백그라운드 스케줄러 종료 중...")
+    scheduler_service.shutdown()
+    logger.info("백그라운드 스케줄러 종료 완료")
+
 app = FastAPI(
     title="Product Service",
     description="상품 관리 마이크로서비스",
-    version="1.0.0"
+    version="1.0.0",
+    lifespan=lifespan
 )
 
 app.add_middleware(
@@ -96,38 +132,6 @@ app.include_router(payments_router, prefix="/api/payments", tags=["결제"])
 async def health():
     """헬스체크"""
     return {"status": "healthy", "service": "product-service"}
-
-@app.on_event("startup")
-async def startup_event():
-    """앱 시작 시 백그라운드 스케줄러 시작"""
-    logger.info("백그라운드 스케줄러 시작 중...")
-    # 스케줄러 시작 및 등록
-    scheduler_ids = scheduler_service.start()
-    logger.info("백그라운드 스케줄러 시작 완료")
-    
-    # 서버가 완전히 시작된 후 최초 실행을 위해 백그라운드 태스크로 실행
-    if scheduler_ids:
-        async def run_initial_executions_delayed():
-            # 서버가 완전히 시작될 때까지 약간 대기
-            await asyncio.sleep(2)
-            logger.info("스케줄러 최초 실행 시작...")
-            try:
-                await scheduler_service.run_initial_executions(scheduler_ids)
-                logger.info("스케줄러 최초 실행 완료")
-            except Exception as e:
-                logger.error(f"스케줄러 최초 실행 실패: {e}")
-                import traceback
-                traceback.print_exc()
-        
-        # 백그라운드 태스크로 실행 (서버 시작을 블로킹하지 않음)
-        asyncio.create_task(run_initial_executions_delayed())
-
-@app.on_event("shutdown")
-async def shutdown_event():
-    """앱 종료 시 백그라운드 스케줄러 종료"""
-    logger.info("백그라운드 스케줄러 종료 중...")
-    scheduler_service.shutdown()
-    logger.info("백그라운드 스케줄러 종료 완료")
 
 if __name__ == "__main__":
     import uvicorn

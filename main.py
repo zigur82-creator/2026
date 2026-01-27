@@ -6,6 +6,7 @@ AutoSelling 백엔드 통합 실행 스크립트
 import os
 import sys
 from pathlib import Path
+from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
@@ -31,11 +32,80 @@ os.environ.setdefault(
 os.environ.setdefault("CRAWLING_SERVICE_URL", "internal")
 os.environ.setdefault("PRODUCT_SERVICE_URL", "internal")
 
+# Lifespan 이벤트 핸들러
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """앱 시작 및 종료 시 실행되는 lifespan 이벤트 핸들러"""
+    # Startup
+    if scheduler_service:
+        logger.info("=" * 50)
+        logger.info("백그라운드 스케줄러 시작 중...")
+        try:
+            # 스케줄러 시작 및 등록
+            scheduler_ids = scheduler_service.start()
+            logger.info("백그라운드 스케줄러 시작 완료")
+            
+            # 서버가 완전히 시작된 후 최초 실행을 위해 백그라운드 태스크로 실행
+            if scheduler_ids:
+                import asyncio
+                async def run_initial_executions_delayed():
+                    # 서버가 완전히 시작될 때까지 약간 대기
+                    await asyncio.sleep(2)
+                    logger.info("스케줄러 최초 실행 시작...")
+                    try:
+                        await scheduler_service.run_initial_executions(scheduler_ids)
+                        logger.info("스케줄러 최초 실행 완료")
+                    except Exception as e:
+                        logger.error(f"스케줄러 최초 실행 실패: {e}")
+                        import traceback
+                        traceback.print_exc()
+                
+                # 백그라운드 태스크로 실행 (서버 시작을 블로킹하지 않음)
+                asyncio.create_task(run_initial_executions_delayed())
+            
+            logger.info("=" * 50)
+        except Exception as e:
+            logger.error(f"백그라운드 스케줄러 시작 실패: {e}")
+            import traceback
+            traceback.print_exc()
+    else:
+        logger.warning("스케줄러 서비스를 찾을 수 없습니다. Product Service가 로드되지 않았을 수 있습니다.")
+    
+    yield
+    
+    # Shutdown
+    import asyncio
+    
+    # 모든 예외를 무시하고 최소한의 작업만 수행
+    try:
+        if scheduler_service:
+            try:
+                scheduler_service.shutdown()
+                logger.info("백그라운드 스케줄러 종료 완료")
+            except:
+                pass  # 모든 예외 무시
+        
+        # 모든 백그라운드 태스크 취소 (대기 없이 즉시 취소만 수행)
+        try:
+            tasks = [task for task in asyncio.all_tasks() if task is not asyncio.current_task()]
+            if tasks:
+                for task in tasks:
+                    if not task.done():
+                        task.cancel()
+        except:
+            pass  # 모든 예외 무시
+    except asyncio.CancelledError:
+        # CancelledError는 정상적인 종료 과정이므로 무시
+        pass
+    except:
+        pass  # 모든 예외 무시 (즉시 종료)
+
 # 통합 FastAPI 앱 생성
 app = FastAPI(
     title="AutoSelling API",
     description="통합 마이크로서비스 API",
-    version="1.0.0"
+    version="1.0.0",
+    lifespan=lifespan
 )
 
 # CORS 설정
@@ -326,71 +396,6 @@ async def health():
         "services": service_status
     }
 
-@app.on_event("startup")
-async def startup_event():
-    """통합 앱 시작 시 백그라운드 스케줄러 시작"""
-    if scheduler_service:
-        logger.info("=" * 50)
-        logger.info("백그라운드 스케줄러 시작 중...")
-        try:
-            # 스케줄러 시작 및 등록
-            scheduler_ids = scheduler_service.start()
-            logger.info("백그라운드 스케줄러 시작 완료")
-            
-            # 서버가 완전히 시작된 후 최초 실행을 위해 백그라운드 태스크로 실행
-            if scheduler_ids:
-                import asyncio
-                async def run_initial_executions_delayed():
-                    # 서버가 완전히 시작될 때까지 약간 대기
-                    await asyncio.sleep(2)
-                    logger.info("스케줄러 최초 실행 시작...")
-                    try:
-                        await scheduler_service.run_initial_executions(scheduler_ids)
-                        logger.info("스케줄러 최초 실행 완료")
-                    except Exception as e:
-                        logger.error(f"스케줄러 최초 실행 실패: {e}")
-                        import traceback
-                        traceback.print_exc()
-                
-                # 백그라운드 태스크로 실행 (서버 시작을 블로킹하지 않음)
-                asyncio.create_task(run_initial_executions_delayed())
-            
-            logger.info("=" * 50)
-        except Exception as e:
-            logger.error(f"백그라운드 스케줄러 시작 실패: {e}")
-            import traceback
-            traceback.print_exc()
-    else:
-        logger.warning("스케줄러 서비스를 찾을 수 없습니다. Product Service가 로드되지 않았을 수 있습니다.")
-
-@app.on_event("shutdown")
-async def shutdown_event():
-    """통합 앱 종료 시 백그라운드 스케줄러 종료"""
-    import asyncio
-    
-    # 모든 예외를 무시하고 최소한의 작업만 수행
-    try:
-        if scheduler_service:
-            try:
-                scheduler_service.shutdown()
-                logger.info("백그라운드 스케줄러 종료 완료")
-            except:
-                pass  # 모든 예외 무시
-        
-        # 모든 백그라운드 태스크 취소 (대기 없이 즉시 취소만 수행)
-        try:
-            tasks = [task for task in asyncio.all_tasks() if task is not asyncio.current_task()]
-            if tasks:
-                for task in tasks:
-                    if not task.done():
-                        task.cancel()
-        except:
-            pass  # 모든 예외 무시
-    except asyncio.CancelledError:
-        # CancelledError는 정상적인 종료 과정이므로 무시
-        pass
-    except:
-        pass  # 모든 예외 무시 (즉시 종료)
 
 if __name__ == "__main__":
     import uvicorn

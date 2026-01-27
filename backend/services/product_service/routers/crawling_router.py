@@ -186,8 +186,8 @@ async def get_crawling_history(
     site_type: Optional[str] = Query(None),
     tasktype: Optional[str] = Query(None),
     scheduler_id: Optional[int] = Query(None),
-    sort_by: str = Query("CreatedAt", regex="^(Id|Tasktype|SiteType|JobType|Status|TotalItems|ProcessedItems|SuccessCount|FailCount|StartedAt|CompletedAt|CreatedAt)$"),
-    sort_order: str = Query("desc", regex="^(asc|desc)$"),
+    sort_by: str = Query("CreatedAt", pattern="^(Id|Tasktype|SiteType|JobType|Status|TotalItems|ProcessedItems|SuccessCount|FailCount|StartedAt|CompletedAt|CreatedAt)$"),
+    sort_order: str = Query("desc", pattern="^(asc|desc)$"),
     db: Session = Depends(get_db)
 ):
     """크롤링 로그 목록 조회"""
@@ -419,8 +419,8 @@ async def get_crawling_history_sse(
     site_type: Optional[str] = None,
     tasktype: Optional[str] = None,
     scheduler_id: Optional[int] = None,
-    sort_by: str = Query("CreatedAt", regex="^(Id|Tasktype|SiteType|JobType|Status|TotalItems|ProcessedItems|SuccessCount|FailCount|StartedAt|CompletedAt|CreatedAt)$"),
-    sort_order: str = Query("desc", regex="^(asc|desc)$"),
+    sort_by: str = Query("CreatedAt", pattern="^(Id|Tasktype|SiteType|JobType|Status|TotalItems|ProcessedItems|SuccessCount|FailCount|StartedAt|CompletedAt|CreatedAt)$"),
+    sort_order: str = Query("desc", pattern="^(asc|desc)$"),
 ):
     """크롤링 로그 목록 SSE 스트리밍 (실시간 업데이트)"""
     async def event_generator():

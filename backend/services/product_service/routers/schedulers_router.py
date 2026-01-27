@@ -37,8 +37,8 @@ async def get_schedulers(
     search: Optional[str] = Query(None),
     type: Optional[str] = Query(None),
     category: Optional[str] = Query(None),
-    sort_by: str = Query("Id", regex="^(Id|Type|Site|Category|JobContent|JobQuantity|JobCycle|Status|LastExecutedAt)$"),
-    sort_order: str = Query("desc", regex="^(asc|desc)$"),
+    sort_by: str = Query("Id", pattern="^(Id|Type|Site|Category|JobContent|JobQuantity|JobCycle|Status|LastExecutedAt)$"),
+    sort_order: str = Query("desc", pattern="^(asc|desc)$"),
     db: Session = Depends(get_db)
 ):
     """스케줄러 목록 조회"""

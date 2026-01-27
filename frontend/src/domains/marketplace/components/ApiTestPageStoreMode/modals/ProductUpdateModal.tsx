@@ -2,7 +2,7 @@
  * 상품 수정 모달
  */
 import React, { useState, useEffect, useRef } from 'react';
-import { Modal, message, Button, Form, Input, InputNumber, Select, DatePicker, Switch, Alert, Typography, Tooltip, Space, Descriptions, Divider, Table, Checkbox } from 'antd';
+import { Modal, message, Button, Form, Input, InputNumber, Select, DatePicker, Switch, Alert, Typography, Tooltip, Space, Descriptions, Divider, Table, Checkbox, Empty } from 'antd';
 import { SaveOutlined, PlusOutlined, DeleteOutlined, QuestionCircleOutlined, ThunderboltOutlined, UpOutlined, DownOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { apiClient } from '../../../../../shared/api/client';
@@ -13,6 +13,82 @@ import type { StoreDetail } from '../types';
 
 const { Text } = Typography;
 const { TextArea } = Input;
+
+/** 일괄적용 툴바. 상태를 내부에 두어 입력 시 부모 리렌더 없이 유지 → 포커스 유지 */
+const BatchApplyToolbar: React.FC<{ form: any }> = ({ form }) => {
+  const [batchApply, setBatchApply] = useState<{
+    originalPrice?: number;
+    salePrice?: number;
+    maximumBuyCount?: number;
+    status?: string;
+  }>({});
+
+  const handleBatchApply = () => {
+    const hasAny = batchApply.originalPrice != null || batchApply.salePrice != null ||
+      batchApply.maximumBuyCount != null || (batchApply.status != null && batchApply.status !== '');
+    if (!hasAny) {
+      message.warning('일괄적용할 항목을 하나 이상 입력해주세요.');
+      return;
+    }
+    const currentItems = form.getFieldValue('items') || [];
+    const updated = currentItems.map((item: any) => {
+      const next = { ...item };
+      if (batchApply.originalPrice != null) next.originalPrice = batchApply.originalPrice;
+      if (batchApply.salePrice != null) next.salePrice = batchApply.salePrice;
+      if (batchApply.maximumBuyCount != null) next.maximumBuyCount = batchApply.maximumBuyCount;
+      if (batchApply.status != null && batchApply.status !== '') next.status = batchApply.status;
+      return next;
+    });
+    form.setFieldsValue({ items: updated });
+    message.success(`옵션 ${updated.length}개에 일괄 적용되었습니다.`);
+  };
+
+  return (
+    <Space wrap size="small" align="center">
+      <span style={{ fontSize: '13px', color: '#666' }}>일괄적용:</span>
+      <InputNumber
+        placeholder="정상가"
+        min={0}
+        style={{ width: 100 }}
+        value={batchApply.originalPrice}
+        onChange={(v) => setBatchApply((p) => ({ ...p, originalPrice: v ?? undefined }))}
+        formatter={(v) => (v != null ? `${v}`.replace(/\B(?=(\d{3})+(?!\d))/g, ',') : '')}
+        parser={(v) => (v ? Number(v.replace(/\$\s?|(,*)/g, '')) : undefined)}
+      />
+      <InputNumber
+        placeholder="판매가"
+        min={0}
+        style={{ width: 100 }}
+        value={batchApply.salePrice}
+        onChange={(v) => setBatchApply((p) => ({ ...p, salePrice: v ?? undefined }))}
+        formatter={(v) => (v != null ? `${v}`.replace(/\B(?=(\d{3})+(?!\d))/g, ',') : '')}
+        parser={(v) => (v ? Number(v.replace(/\$\s?|(,*)/g, '')) : undefined)}
+      />
+      <InputNumber
+        placeholder="재고수량"
+        min={0}
+        max={99999}
+        style={{ width: 90 }}
+        value={batchApply.maximumBuyCount}
+        onChange={(v) => setBatchApply((p) => ({ ...p, maximumBuyCount: v ?? undefined }))}
+      />
+      <Select
+        placeholder="판매상태"
+        style={{ width: 100 }}
+        allowClear
+        value={batchApply.status ?? undefined}
+        onChange={(v) => setBatchApply((p) => ({ ...p, status: v ?? undefined }))}
+        options={[
+          { label: '판매중', value: '판매중' },
+          { label: '판매중지', value: '판매중지' },
+        ]}
+      />
+      <Button type="primary" size="small" onClick={handleBatchApply}>
+        일괄적용
+      </Button>
+    </Space>
+  );
+};
 
 interface ProductUpdateModalProps {
   visible: boolean;
@@ -101,7 +177,7 @@ const ProductUpdateModal: React.FC<ProductUpdateModalProps> = ({
     return imageSrc;
   };
 
-  // FormSection 헬퍼 컴포넌트
+  // FormSection 헬퍼 컴포넌트 (ApiDetailModal과 동일한 구조)
   const FormSection: React.FC<{
     id: string;
     title: string;
@@ -110,32 +186,34 @@ const ProductUpdateModal: React.FC<ProductUpdateModalProps> = ({
     summary?: string;
     footer?: React.ReactNode;
     children: React.ReactNode;
-  }> = ({ id, title, required = false, helpText, summary, footer, children }) => {
-    const isCollapsed = sectionCollapsed[id];
+    defaultCollapsed?: boolean;
+  }> = ({ id, title, required = false, helpText, summary, footer, children, defaultCollapsed = false }) => {
+    const [isCollapsed, setIsCollapsed] = useState(defaultCollapsed);
     return (
-      <div className="form-section form-section-border">
+      <div className="form-section form-section-border" style={{ marginBottom: '16px' }}>
         <div 
           className="form-section-header" 
-          onClick={() => setSectionCollapsed(prev => ({ ...prev, [id]: !prev[id] }))}
+          onClick={() => setIsCollapsed(!isCollapsed)}
+          style={{ cursor: 'pointer' }}
         >
           <span className="form-section-title">
             {title}
             {required && <span className="form-section-required"></span>}
             {helpText && (
-              <span className="form-section-help">
+              <span className="form-section-help cursor-pointer" style={{ marginLeft: '8px', marginBottom: '4px' }}>
                 <Tooltip title={helpText}>
-                  <QuestionCircleOutlined style={{ fontSize: '14px' }} />
+                  <QuestionCircleOutlined style={{ fontSize: '14px', color: '#8c8c8c' }} />
                 </Tooltip>
               </span>
             )}
-            {summary && <span className="form-section-summary">{summary}</span>}
+            {summary && <div className="form-section-summary">{summary}</div>}
           </span>
           <button 
             type="button"
-            className="form-section-btn-collapse"
+            className="form-section-btn-collapse cursor-pointer"
             onClick={(e) => {
               e.stopPropagation();
-              setSectionCollapsed(prev => ({ ...prev, [id]: !prev[id] }));
+              setIsCollapsed(!isCollapsed);
             }}
           >
             {isCollapsed ? <DownOutlined /> : <UpOutlined />}
@@ -279,18 +357,22 @@ const ProductUpdateModal: React.FC<ProductUpdateModalProps> = ({
   };
 
   // 필드명에 도움말을 포함한 label 렌더링
-  const renderLabelWithHelp = (label: string, autoFillHandler?: () => void) => {
+  const renderLabelWithHelp = (label: string, autoFillHandler?: () => void, isRequired?: boolean) => {
     const helpText = fieldHelpTexts[label];
     const hasHelp = !!helpText;
     const hasAutoFill = !!autoFillHandler;
+    const required = isRequired !== undefined ? isRequired : false;
     
-    if (!hasHelp && !hasAutoFill) {
+    if (!hasHelp && !hasAutoFill && !required) {
       return label;
     }
     
     return (
       <div style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
-        <span>{label}</span>
+        <span>
+          {label}
+          {required && <span style={{ color: '#ff4d4f', marginLeft: '4px' }}>*</span>}
+        </span>
         {hasHelp && (
           <Tooltip title={helpText}>
             <QuestionCircleOutlined style={{ color: '#8c8c8c', cursor: 'help', fontSize: '12px' }} />
@@ -441,17 +523,31 @@ const ProductUpdateModal: React.FC<ProductUpdateModalProps> = ({
     span: number = 1,
     rules?: any[],
     extra?: React.ReactNode,
-    autoFillHandler?: () => void
+    autoFillHandler?: () => void,
+    checkEditable: boolean = true
   ) => {
+    // editable 체크
+    const fieldPath = Array.isArray(name) ? name.join('.') : name;
+    const editable = checkEditable ? isFieldEditable(fieldPath) : true;
+    
+    // required 체크
+    const isRequired = rules?.some(rule => rule.required === true) || false;
+    
+    // inputElement에 disabled 속성 추가
+    const disabledInputElement = React.isValidElement(inputElement) && editable === false
+      ? React.cloneElement(inputElement as React.ReactElement, { disabled: true })
+      : inputElement;
+    
     return (
-      <Descriptions.Item label={renderLabelWithHelp(label, autoFillHandler)} span={span}>
+      <Descriptions.Item label={renderLabelWithHelp(label, autoFillHandler, isRequired)} span={span}>
         <Form.Item 
           name={name} 
           style={{ marginBottom: 0 }}
           rules={rules}
           extra={extra}
+          required={isRequired}
         >
-          {inputElement}
+          {disabledInputElement}
         </Form.Item>
       </Descriptions.Item>
     );
@@ -656,7 +752,10 @@ const ProductUpdateModal: React.FC<ProductUpdateModalProps> = ({
           offerDescription: productData.offerDescription,
           bundleInfo: productData.bundleInfo,
           requiredDocuments: productData.requiredDocuments || [],
-          items: productData.items || [],
+          items: (productData.items || []).map((item: any) => ({
+            ...item,
+            status: item.status || '판매중', // status 필드가 없으면 기본값 '판매중' 설정
+          })),
           // 상품 정보 필드 추가 - items[0]에서 가져오기
           images: itemData?.images || productData.images || [],
           notices: itemData?.notices || productData.notices || [],
@@ -769,38 +868,49 @@ const ProductUpdateModal: React.FC<ProductUpdateModalProps> = ({
       setError('');
 
       // 폼 데이터를 API 요청 형식으로 변환
+      // values에서 값이 없으면 productData의 기존 값을 사용
+      const getValue = (fieldName: string, defaultValue?: any) => {
+        return values[fieldName] !== undefined && values[fieldName] !== null 
+          ? values[fieldName] 
+          : (productData?.[fieldName] !== undefined && productData?.[fieldName] !== null 
+              ? productData[fieldName] 
+              : defaultValue);
+      };
+
       const requestData: any = {
-        sellerProductId: values.sellerProductId,
-        displayCategoryCode: values.displayCategoryCode,
-        sellerProductName: values.sellerProductName,
-        vendorId: values.vendorId,
-        saleStartedAt: values.saleStartedAt ? values.saleStartedAt.format('YYYY-MM-DDTHH:mm:ss') : productData?.saleStartedAt,
-        saleEndedAt: values.saleEndedAt ? values.saleEndedAt.format('YYYY-MM-DDTHH:mm:ss') : productData?.saleEndedAt,
-        displayProductName: values.displayProductName,
-        brand: values.brand,
-        generalProductName: values.generalProductName,
-        productGroup: values.productGroup,
-        deliveryMethod: values.deliveryMethod,
-        deliveryCompanyCode: values.deliveryCompanyCode,
-        deliveryChargeType: values.deliveryChargeType,
-        deliveryCharge: values.deliveryCharge,
-        freeShipOverAmount: values.freeShipOverAmount || 0,
-        deliveryChargeOnReturn: values.deliveryChargeOnReturn,
-        remoteAreaDeliverable: values.remoteAreaDeliverable,
-        unionDeliveryType: values.unionDeliveryType,
-        returnCenterCode: values.returnCenterCode,
-        returnChargeName: values.returnChargeName,
-        companyContactNumber: values.companyContactNumber,
-        returnZipCode: values.returnZipCode,
-        returnAddress: values.returnAddress,
-        returnAddressDetail: values.returnAddressDetail,
-        returnCharge: values.returnCharge,
-        outboundShippingPlaceCode: values.outboundShippingPlaceCode,
-        vendorUserId: values.vendorUserId,
-        requested: values.requested !== undefined ? values.requested : productData?.requested,
-        extraInfoMessage: values.extraInfoMessage,
-        manufacture: values.manufacture,
-        items: values.items || [],
+        sellerProductId: getValue('sellerProductId'),
+        displayCategoryCode: getValue('displayCategoryCode'),
+        sellerProductName: getValue('sellerProductName'),
+        vendorId: getValue('vendorId'),
+        saleStartedAt: values.saleStartedAt ? values.saleStartedAt.format('YYYY-MM-DDTHH:mm:ss') : (productData?.saleStartedAt || null),
+        saleEndedAt: values.saleEndedAt ? values.saleEndedAt.format('YYYY-MM-DDTHH:mm:ss') : (productData?.saleEndedAt || null),
+        displayProductName: getValue('displayProductName'),
+        brand: getValue('brand'),
+        generalProductName: getValue('generalProductName'),
+        productGroup: getValue('productGroup'),
+        // 배송 정보 - 필수 필드이므로 기존 값 보장
+        deliveryMethod: getValue('deliveryMethod'),
+        deliveryCompanyCode: getValue('deliveryCompanyCode'),
+        deliveryChargeType: getValue('deliveryChargeType'),
+        deliveryCharge: getValue('deliveryCharge', 0),
+        freeShipOverAmount: getValue('freeShipOverAmount', 0),
+        deliveryChargeOnReturn: getValue('deliveryChargeOnReturn', 0),
+        remoteAreaDeliverable: getValue('remoteAreaDeliverable'),
+        unionDeliveryType: getValue('unionDeliveryType'),
+        outboundShippingPlaceCode: getValue('outboundShippingPlaceCode'),
+        // 반품 정보 - 필수 필드이므로 기존 값 보장
+        returnCenterCode: getValue('returnCenterCode'),
+        returnChargeName: getValue('returnChargeName'),
+        companyContactNumber: getValue('companyContactNumber'),
+        returnZipCode: getValue('returnZipCode'),
+        returnAddress: getValue('returnAddress'),
+        returnAddressDetail: getValue('returnAddressDetail'),
+        returnCharge: getValue('returnCharge', 0),
+        vendorUserId: getValue('vendorUserId'),
+        requested: values.requested !== undefined ? values.requested : (productData?.requested !== undefined ? productData.requested : false),
+        extraInfoMessage: getValue('extraInfoMessage', ''),
+        manufacture: getValue('manufacture'),
+        items: values.items || productData?.items || [],
       };
 
       // items 배열 처리 - sellerProductItemId와 vendorItemId 유지
@@ -844,6 +954,66 @@ const ProductUpdateModal: React.FC<ProductUpdateModalProps> = ({
         });
       }
 
+      // null 값 제거 (쿠팡 API는 null을 허용하지 않음)
+      const removeNullValues = (obj: any): any => {
+        if (obj === null || obj === undefined) {
+          return undefined;
+        }
+        if (Array.isArray(obj)) {
+          return obj.map(item => removeNullValues(item)).filter(item => item !== undefined);
+        }
+        if (typeof obj === 'object') {
+          const cleaned: any = {};
+          Object.keys(obj).forEach(key => {
+            const value = removeNullValues(obj[key]);
+            if (value !== undefined && value !== null) {
+              cleaned[key] = value;
+            }
+          });
+          return cleaned;
+        }
+        return obj;
+      };
+
+      // 필수 필드가 null이면 기존 값으로 대체 또는 기본값 설정
+      const requiredFieldsWithDefaults: Record<string, any> = {
+        'deliveryMethod': 'SEQUENCIAL',
+        'deliveryChargeType': 'FREE',
+        'remoteAreaDeliverable': 'N',
+        'unionDeliveryType': 'UNION_DELIVERY',
+        'deliveryCharge': 0,
+        'deliveryChargeOnReturn': 0,
+        'returnCharge': 0,
+      };
+
+      Object.keys(requiredFieldsWithDefaults).forEach(field => {
+        if (requestData[field] === null || requestData[field] === undefined || requestData[field] === '') {
+          // 먼저 productData에서 기존 값 확인
+          if (productData?.[field] !== null && productData?.[field] !== undefined && productData[field] !== '') {
+            requestData[field] = productData[field];
+          } else if (requiredFieldsWithDefaults[field] !== undefined) {
+            // 기본값 설정
+            requestData[field] = requiredFieldsWithDefaults[field];
+          }
+        }
+      });
+
+      // 반품지 관련 필수 필드 (기본값이 없는 경우)
+      const returnRequiredFields = [
+        'returnCenterCode', 'returnChargeName', 'companyContactNumber',
+        'returnZipCode', 'returnAddress', 'returnAddressDetail',
+        'deliveryCompanyCode', 'outboundShippingPlaceCode'
+      ];
+
+      returnRequiredFields.forEach(field => {
+        if (requestData[field] === null || requestData[field] === undefined || requestData[field] === '') {
+          if (productData?.[field] !== null && productData?.[field] !== undefined && productData[field] !== '') {
+            requestData[field] = productData[field];
+          }
+          // 기본값이 없으므로 기존 값이 없으면 그대로 유지 (API에서 에러 발생)
+        }
+      });
+
       const baseUrl = getBaseUrl(selectedStore.marketplace_type);
       const apiPath = '/v2/providers/seller_api/apis/api/v1/marketplace/seller-products';
       const proxyPath = apiPath.startsWith('/') ? apiPath : `/${apiPath}`;
@@ -860,7 +1030,9 @@ const ProductUpdateModal: React.FC<ProductUpdateModalProps> = ({
       requestHeaders['X-Target-Base-Url'] = baseUrl;
       requestHeaders['Content-Type'] = 'application/json';
 
-      const transformedBody = transformCoupangRequestBody(requestData);
+      // null 값 제거 후 변환
+      const cleanedData = removeNullValues(requestData);
+      const transformedBody = transformCoupangRequestBody(cleanedData);
 
       const response = await apiClient.put(proxyUrl, transformedBody, { headers: requestHeaders });
       
@@ -906,12 +1078,121 @@ const ProductUpdateModal: React.FC<ProductUpdateModalProps> = ({
     }
   };
 
+  // editable 필드 확인 헬퍼 함수
+  const isFieldEditable = (fieldPath: string, itemIndex?: number): boolean => {
+    // 상품등록 모드 (productData가 null)인 경우
+    if (!productData) {
+      // 상품등록 시 수정 불가능한 시스템 필드
+      const systemFields = [
+        'sellerProductId', 'vendorId', 'displayCategoryCode',
+        'sellerProductItemId', 'vendorItemId'
+      ];
+      // 시스템 필드는 상품등록 시에도 수정 불가
+      if (systemFields.some(field => fieldPath.includes(field))) {
+        return false;
+      }
+      // 나머지는 모두 편집 가능
+      return true;
+    }
+    
+    // 상품수정 모드 (productData가 있는 경우)
+    
+    // 1. 시스템 필드 (생성 후 변경 불가)
+    const systemFields = [
+      'sellerProductId', 'vendorId', 'displayCategoryCode',
+      'sellerProductItemId', 'vendorItemId'
+    ];
+    if (systemFields.some(field => fieldPath.includes(field))) {
+      return false;
+    }
+    
+    // 2. attributes의 editable 확인
+    if (fieldPath.includes('attributes')) {
+      const items = productData.items || [];
+      if (itemIndex !== undefined && items[itemIndex]) {
+        const item = items[itemIndex];
+        const attrMatch = fieldPath.match(/attributes\[(\d+)\]/);
+        if (attrMatch) {
+          const attrIndex = parseInt(attrMatch[1]);
+          const attr = item.attributes?.[attrIndex];
+          // API 응답에서 editable 필드 확인
+          if (attr && attr.editable === false) {
+            return false;
+          }
+        }
+      }
+      // 공통 attributes 확인
+      if (items.length > 0 && items[0].attributes) {
+        const attrMatch = fieldPath.match(/attributes\[(\d+)\]/);
+        if (attrMatch) {
+          const attrIndex = parseInt(attrMatch[1]);
+          const attr = items[0].attributes[attrIndex];
+          if (attr && attr.editable === false) {
+            return false;
+          }
+        }
+      }
+    }
+    
+    // 3. 상품 상태에 따른 편집 가능 여부 확인
+    // 승인완료 상태에서는 일부 필드만 수정 가능
+    const isApproved = productData.status === 'APPROVED' || productData.statusName === '승인완료';
+    if (isApproved) {
+      // 승인 완료 후에도 수정 가능한 필드 목록
+      const editableAfterApproval = [
+        'salePrice', 'maximumBuyCount', 'images', 'contents', 'searchTags',
+        'displayProductName', 'sellerProductName', 'brand', 'generalProductName',
+        'productGroup', 'manufacture', 'deliveryMethod', 'deliveryCompanyCode',
+        'deliveryChargeType', 'deliveryCharge', 'freeShipOverAmount',
+        'deliveryChargeOnReturn', 'remoteAreaDeliverable', 'unionDeliveryType',
+        'outboundShippingPlaceCode', 'returnCenterCode', 'returnChargeName',
+        'companyContactNumber', 'returnZipCode', 'returnAddress',
+        'returnAddressDetail', 'returnCharge', 'notices', 'certifications',
+        'requiredDocuments', 'extraInfoMessage', 'offerCondition', 'offerDescription',
+        'saleStartedAt', 'saleEndedAt', 'vendorUserId', 'requested'
+      ];
+      
+      // items 내 필드도 확인
+      if (fieldPath.startsWith('items[')) {
+        const fieldMatch = fieldPath.match(/items\[\d+\]\.(\w+)/);
+        if (fieldMatch) {
+          const fieldName = fieldMatch[1];
+          // items 내에서 승인 후 수정 가능한 필드
+          const editableItemFields = [
+            'salePrice', 'originalPrice', 'maximumBuyCount', 'itemName',
+            'externalVendorSku', 'barcode', 'modelNo', 'images', 'attributes',
+            'notices', 'contents', 'searchTags', 'certifications'
+          ];
+          return editableItemFields.includes(fieldName);
+        }
+      }
+      
+      return editableAfterApproval.some(field => fieldPath.includes(field));
+    }
+    
+    // 4. 승인 요청 전 상태에서는 대부분의 필드 수정 가능
+    // 단, 가격/재고는 승인 요청 전에만 수정 가능 (승인 완료 후에는 별도 API 필요)
+    const isPendingApproval = productData.status === 'PENDING' || productData.statusName === '승인대기';
+    if (isPendingApproval) {
+      // 승인 대기 중에는 모든 필드 수정 가능
+      return true;
+    }
+    
+    // 5. 기본적으로 편집 가능
+    return true;
+  };
+
   return (
     <Modal
-      title={readOnly ? "상품 상세보기" : "상품 수정"}
+      title={
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <span>상품 등록</span>
+          {!readOnly && <span className="required-label" style={{ fontSize: '12px', color: '#ff4d4f' }}>필수항목</span>}
+        </div>
+      }
       open={visible}
       onCancel={onCancel}
-      width={1200}
+      width={1400}
       centered
       className="product-update-modal"
       footer={readOnly ? [
@@ -926,11 +1207,14 @@ const ProductUpdateModal: React.FC<ProductUpdateModalProps> = ({
           취소
         </Button>,
         <Button key="save" type="primary" icon={<SaveOutlined />} loading={loading} onClick={handleSave}>
-          저장
+          수정 및 검수 요청
         </Button>,
       ]}
+      styles={{
+        body: { padding: '0', maxHeight: '90vh', overflow: 'hidden', display: 'flex', flexDirection: 'column' }
+      }}
     >
-      <div ref={scrollContainerRef} style={{ maxHeight: '70vh', overflowY: 'auto', paddingRight: '8px' }}>
+      <div ref={scrollContainerRef} style={{ maxHeight: '90vh', overflowY: 'auto', padding: '0' }}>
         {!readOnly && error && (
           <Alert
             message="오류"
@@ -940,21 +1224,6 @@ const ProductUpdateModal: React.FC<ProductUpdateModalProps> = ({
             style={{ marginBottom: '16px' }}
           />
         )}
-        {(() => {
-          const itemData = productData?.items && productData.items.length > 0 ? productData.items[0] : null;
-          console.log('[ProductUpdateModal] Form 렌더링:', {
-            formKey: productData?.sellerProductId || formKey,
-            itemData: itemData,
-            initialValues: {
-              images: itemData?.images || productData?.images || [],
-              notices: itemData?.notices || productData?.notices || [],
-              certifications: itemData?.certifications || productData?.certifications || [],
-              contents: itemData?.contents || productData?.contents || [],
-              searchTags: itemData?.searchTags || productData?.searchTags || [],
-            }
-          });
-          return null;
-        })()}
         <Form
           key={productData?.sellerProductId || formKey}
           form={form}
@@ -971,16 +1240,16 @@ const ProductUpdateModal: React.FC<ProductUpdateModalProps> = ({
           <style>
             {`
               /* 쿠팡 스타일 form-section */
-              .form-section {
+              .product-update-modal .form-section {
                 margin-bottom: 16px;
                 border: 1px solid #e8e8e8;
                 border-radius: 4px;
                 background: #fff;
               }
-              .form-section-border {
+              .product-update-modal .form-section-border {
                 border: 1px solid #e8e8e8;
               }
-              .form-section-header {
+              .product-update-modal .form-section-header {
                 display: flex;
                 justify-content: space-between;
                 align-items: center;
@@ -989,34 +1258,35 @@ const ProductUpdateModal: React.FC<ProductUpdateModalProps> = ({
                 background: #fafafa;
                 cursor: pointer;
               }
-              .form-section-header:hover {
+              .product-update-modal .form-section-header:hover {
                 background: #f5f5f5;
               }
-              .form-section-title {
+              .product-update-modal .form-section-title {
                 display: flex;
                 align-items: center;
                 gap: 8px;
                 font-size: 16px;
                 font-weight: 600;
                 color: #333;
+                flex-wrap: wrap;
               }
-              .form-section-required {
+              .product-update-modal .form-section-required {
                 color: #ff4d4f;
                 margin-left: 4px;
               }
-              .form-section-required::before {
+              .product-update-modal .form-section-required::before {
                 content: '*';
               }
-              .form-section-help {
+              .product-update-modal .form-section-help {
                 margin-left: 8px;
                 color: #8c8c8c;
                 font-size: 14px;
                 cursor: pointer;
               }
-              .form-section-help:hover {
+              .product-update-modal .form-section-help:hover {
                 color: #1890ff;
               }
-              .form-section-btn-collapse {
+              .product-update-modal .form-section-btn-collapse {
                 background: none;
                 border: none;
                 cursor: pointer;
@@ -1026,23 +1296,30 @@ const ProductUpdateModal: React.FC<ProductUpdateModalProps> = ({
                 justify-content: center;
                 color: #8c8c8c;
               }
-              .form-section-btn-collapse:hover {
+              .product-update-modal .form-section-btn-collapse:hover {
                 color: #333;
               }
-              .form-section-body {
+              .product-update-modal .form-section-body {
                 padding: 20px;
               }
-              .form-section-footer {
+              .product-update-modal .form-section-footer {
                 padding: 12px 20px;
                 border-top: 1px solid #f0f0f0;
                 background: #fafafa;
                 font-size: 12px;
                 color: #8c8c8c;
               }
-              .form-section-summary {
+              .product-update-modal .form-section-summary {
                 font-size: 12px;
                 color: #8c8c8c;
                 margin-top: 4px;
+                width: 100%;
+              }
+              .product-update-modal .wrapper {
+                padding: 20px;
+              }
+              .product-update-modal .ant-modal-body {
+                overflow-y: auto;
               }
               
               /* Descriptions 스타일 */
@@ -1092,6 +1369,7 @@ const ProductUpdateModal: React.FC<ProductUpdateModalProps> = ({
                 id="sales-method"
                 title="판매방식 선택"
                 required
+                defaultCollapsed={false}
               >
                 {readOnly ? (
                   <Descriptions column={2} bordered style={{ padding: '16px 0' }}>
@@ -1114,6 +1392,8 @@ const ProductUpdateModal: React.FC<ProductUpdateModalProps> = ({
                 id="display-product-name"
                 title="노출상품명"
                 required
+                helpText="실제 쿠팡 판매페이지에서 노출될 상품명입니다."
+                defaultCollapsed={false}
               >
                 {readOnly ? (
                   <Descriptions column={2} bordered style={{ padding: '16px 0' }}>
@@ -1153,6 +1433,9 @@ const ProductUpdateModal: React.FC<ProductUpdateModalProps> = ({
                 id="category"
                 title="카테고리"
                 required
+                helpText="카테고리 정보"
+                summary={productData?.categoryFullPath || productData?.displayCategoryCode ? `카테고리 코드: ${productData.displayCategoryCode}` : undefined}
+                defaultCollapsed={false}
               >
                 {readOnly ? (
                   <Descriptions column={2} bordered style={{ padding: '16px 0' }}>
@@ -1168,176 +1451,287 @@ const ProductUpdateModal: React.FC<ProductUpdateModalProps> = ({
                 id="items"
                 title="옵션"
                 required
+                helpText="상품 옵션 정보"
+                defaultCollapsed={false}
               >
-                {readOnly ? (
-                  <Descriptions column={2} bordered style={{ padding: '16px 0' }}>
-                    {renderDescriptionItem('sellerProductId', '등록상품ID')}
-                    {renderDescriptionItem('displayCategoryCode', '노출카테고리코드')}
-                    {renderDescriptionItem('sellerProductName', '등록상품명')}
-                    {renderDescriptionItem('vendorId', '판매자ID')}
-                    {renderDescriptionItem('displayProductName', '노출상품명')}
-                    {renderDescriptionItem('brand', '브랜드')}
-                    {renderDescriptionItem('generalProductName', '제품명')}
-                    {renderDescriptionItem('productGroup', '상품군')}
-                    {renderDescriptionItem('manufacture', '제조사')}
-                    {renderDescriptionItem('bundleInfo', '번들상품 구분')}
-                  </Descriptions>
-                ) : (
-                  <>
-                  <Descriptions column={2} bordered style={{ padding: '16px 0' }}>
-                    {renderFormFieldInDescriptions('sellerProductId', '등록상품ID', <Input disabled />)}
-                    {renderFormFieldInDescriptions('displayCategoryCode', '노출카테고리코드', <InputNumber disabled style={{ width: '100%' }} />)}
-                    {renderFormFieldInDescriptions(
-                      'sellerProductName', 
-                      '등록상품명', 
-                      <Input 
-                        maxLength={100} 
-                        placeholder={fieldPlaceholders['등록상품명']}
-                        onPressEnter={(e) => {
-                          const target = e.target as HTMLInputElement;
-                          if (target.value) {
-                            setTimeout(() => autoFillFromProductName(), 100);
-                          }
-                        }}
-                      />,
-                      1,
-                      [{ required: true, message: '등록상품명을 입력해주세요.' }],
-                      undefined,
-                      autoFillFromProductName
-                    )}
-                    {renderFormFieldInDescriptions('vendorId', '판매자ID', <Input disabled />)}
-                    {renderFormFieldInDescriptions(
-                      'displayProductName', 
-                      '노출상품명', 
-                      <Input 
-                        maxLength={100} 
-                        placeholder={fieldPlaceholders['노출상품명']}
-                        onChange={(e) => {
-                          if (!e.target.value) {
-                            const brand = form.getFieldValue('brand');
-                            const generalProductName = form.getFieldValue('generalProductName');
-                            if (brand && generalProductName) {
-                              form.setFieldsValue({
-                                displayProductName: `${brand} ${generalProductName}`.trim(),
-                              });
-                            }
-                          }
-                        }}
-                      />
-                    )}
-                    {renderFormFieldInDescriptions(
-                      'brand', 
-                      '브랜드', 
-                      <Input 
-                        placeholder={fieldPlaceholders['브랜드']}
-                        onChange={(e) => {
-                          const brand = e.target.value;
-                          const generalProductName = form.getFieldValue('generalProductName');
-                          const currentDisplayProductName = form.getFieldValue('displayProductName');
-                          const brandAndProduct = brand && generalProductName ? `${brand} ${generalProductName}`.trim() : '';
-                          
-                          if (brand && generalProductName && (!currentDisplayProductName || currentDisplayProductName === brandAndProduct)) {
-                            form.setFieldsValue({
-                              displayProductName: brandAndProduct,
-                            });
-                          }
-                        }}
-                      />,
-                      1,
-                      [],
-                      undefined,
-                      () => {
-                        const brand = form.getFieldValue('brand');
-                        const generalProductName = form.getFieldValue('generalProductName');
-                        const currentDisplayProductName = form.getFieldValue('displayProductName');
-                        
-                        if (brand && generalProductName && !currentDisplayProductName) {
-                          form.setFieldsValue({
-                            displayProductName: `${brand} ${generalProductName}`.trim(),
-                          });
-                          message.success('브랜드와 제품명을 조합하여 노출상품명을 자동 생성했습니다.');
-                        } else if (!brand || !generalProductName) {
-                          message.warning('브랜드와 제품명을 먼저 입력해주세요.');
-                        }
-                      }
-                    )}
-                    {renderFormFieldInDescriptions(
-                      'generalProductName', 
-                      '제품명', 
-                      <Input 
-                        placeholder={fieldPlaceholders['제품명']}
-                        onChange={(e) => {
-                          const generalProductName = e.target.value;
-                          const brand = form.getFieldValue('brand');
-                          const currentDisplayProductName = form.getFieldValue('displayProductName');
-                          const brandAndProduct = brand && generalProductName ? `${brand} ${generalProductName}`.trim() : '';
-                          
-                          if (brand && generalProductName && (!currentDisplayProductName || currentDisplayProductName === brandAndProduct)) {
-                            form.setFieldsValue({
-                              displayProductName: brandAndProduct,
-                            });
-                          }
-                        }}
-                      />
-                    )}
-                    {renderFormFieldInDescriptions(
-                      'productGroup', 
-                      '상품군', 
-                      <Input placeholder={fieldPlaceholders['상품군']} />,
-                      1,
-                      [],
-                      undefined,
-                      () => {
-                        const productName = form.getFieldValue('generalProductName');
-                        if (productName) {
-                          const productGroupMatch = productName.match(/([가-힣]+(?:오일|크림|로션|세럼|토너|클렌징|마스크|에센스|스킨|젤|파우더|립|아이|선크림|미스트|에이드|워터|에멀전|젤리|밤))/);
-                          const productGroup = productGroupMatch ? productGroupMatch[1] : '';
-                          if (productGroup) {
-                            form.setFieldsValue({ productGroup });
-                            message.success('제품명에서 상품군을 자동으로 추출했습니다.');
-                          } else {
-                            message.info('상품군을 자동으로 추출할 수 없습니다.');
-                          }
-                        } else {
-                          message.warning('제품명을 먼저 입력해주세요.');
-                        }
-                      }
-                    )}
-                    {renderFormFieldInDescriptions(
-                      'manufacture', 
-                      '제조사', 
-                      <Input placeholder={fieldPlaceholders['제조사']} />,
-                      1,
-                      [],
-                      undefined,
-                      () => {
-                        const brand = form.getFieldValue('brand');
-                        if (brand) {
-                          form.setFieldsValue({ manufacture: brand });
-                          message.success('브랜드를 제조사로 자동 입력했습니다.');
-                        } else {
-                          message.warning('브랜드를 먼저 입력해주세요.');
-                        }
-                      }
-                    )}
-                    {renderFormFieldInDescriptions(
-                      ['bundleInfo', 'bundleType'], 
-                      '번들상품 구분', 
-                      <Select 
-                        options={[
-                          { label: '단일구성상품', value: 'SINGLE' },
-                          { label: '혼합구성상품', value: 'AB' },
-                        ]} 
-                        placeholder="번들상품 구분을 선택하세요"
-                      />
-                    )}
-                  </Descriptions>
-                  </>
-                )}
+                <Form.Item shouldUpdate={(prevValues, currentValues) => prevValues.items !== currentValues.items} noStyle>
+                  {() => {
+                    const items = form.getFieldValue('items') || productData?.items || [];
+                    
+                    // 옵션 테이블 컬럼 정의 (editable 체크 포함)
+                    const getOptionTableColumns = (itemFields: any[], remove: (index: number) => void) => {
+                    return [
+                      {
+                        title: '옵션명',
+                        dataIndex: 'itemName',
+                        key: 'itemName',
+                        width: 300,
+                        align: 'center' as const,
+                        render: (_text: string, record: any, tableIndex: number) => {
+                          const field = itemFields[tableIndex];
+                          if (!field) return null;
+                          const editable = isFieldEditable(`items[${field.name}].itemName`, field.name);
+                          return (
+                            <Form.Item name={[field.name, 'itemName']} style={{ margin: 0 }}>
+                              <Input 
+                                disabled={!editable}
+                                placeholder="예: 200ml_1개"
+                              />
+                            </Form.Item>
+                          );
+                        },
+                      },
+                      {
+                        title: '정상가 (원)',
+                        dataIndex: 'originalPrice',
+                        key: 'originalPrice',
+                        width: 141,
+                        align: 'center' as const,
+                        render: (_text: number, _record: any, tableIndex: number) => {
+                          const field = itemFields[tableIndex];
+                          if (!field) return null;
+                          const editable = isFieldEditable(`items[${field.name}].originalPrice`, field.name);
+                          return (
+                            <Form.Item name={[field.name, 'originalPrice']} style={{ margin: 0 }}>
+                              <InputNumber 
+                                disabled={!editable}
+                                min={0}
+                                style={{ width: '100%' }}
+                                formatter={(value) => value ? `${value}`.replace(/\B(?=(\d{3})+(?!\d))/g, ',') : ''}
+                                parser={(value) => value ? value.replace(/\$\s?|(,*)/g, '') : ''}
+                              />
+                            </Form.Item>
+                          );
+                        },
+                      },
+                      {
+                        title: '판매가 (원)',
+                        dataIndex: 'salePrice',
+                        key: 'salePrice',
+                        width: 141,
+                        align: 'center' as const,
+                        render: (_text: number, _record: any, tableIndex: number) => {
+                          const field = itemFields[tableIndex];
+                          if (!field) return null;
+                          const editable = isFieldEditable(`items[${field.name}].salePrice`, field.name);
+                          return (
+                            <Form.Item name={[field.name, 'salePrice']} style={{ margin: 0 }} rules={[{ required: true, message: '판매가를 입력해주세요' }]}>
+                              <InputNumber 
+                                disabled={!editable}
+                                min={0}
+                                style={{ width: '100%' }}
+                                formatter={(value) => value ? `${value}`.replace(/\B(?=(\d{3})+(?!\d))/g, ',') : ''}
+                                parser={(value) => value ? value.replace(/\$\s?|(,*)/g, '') : ''}
+                              />
+                            </Form.Item>
+                          );
+                        },
+                      },
+                      {
+                        title: '재고수량',
+                        dataIndex: 'maximumBuyCount',
+                        key: 'maximumBuyCount',
+                        width: 141,
+                        align: 'center' as const,
+                        render: (_text: number, _record: any, tableIndex: number) => {
+                          const field = itemFields[tableIndex];
+                          if (!field) return null;
+                          const editable = isFieldEditable(`items[${field.name}].maximumBuyCount`, field.name);
+                          return (
+                            <Form.Item name={[field.name, 'maximumBuyCount']} style={{ margin: 0 }} rules={[{ required: true, message: '재고수량을 입력해주세요' }]}>
+                              <InputNumber 
+                                disabled={!editable}
+                                min={0}
+                                max={99999}
+                                style={{ width: '100%' }}
+                              />
+                            </Form.Item>
+                          );
+                        },
+                      },
+                      {
+                        title: '판매상태',
+                        dataIndex: 'status',
+                        key: 'status',
+                        width: 150,
+                        align: 'center' as const,
+                        render: (status: string, _record: any, tableIndex: number) => {
+                          const field = itemFields[tableIndex];
+                          if (!field) return null;
+                          const editable = isFieldEditable(`items[${field.name}].status`, field.name);
+                          // Form.Item이 자동으로 값을 관리하므로 value prop 제거
+                          // 초기값은 productData에서 가져오거나 기본값 '판매중' 사용
+                          const originalItem = productData?.items?.[tableIndex];
+                          const initialStatus = originalItem?.status || status || '판매중';
+                          return (
+                            <Form.Item 
+                              name={[field.name, 'status']} 
+                              style={{ margin: 0 }}
+                              initialValue={initialStatus}
+                            >
+                              <Select 
+                                disabled={!editable}
+                                options={[
+                                  { label: '판매중', value: '판매중' },
+                                  { label: '판매중지', value: '판매중지' },
+                                ]}
+                                placeholder="판매상태 선택"
+                              />
+                            </Form.Item>
+                          );
+                        },
+                      },
+                      {
+                        title: '판매자상품코드',
+                        dataIndex: 'externalVendorSku',
+                        key: 'externalVendorSku',
+                        width: 166,
+                        align: 'center' as const,
+                        render: (_text: string, _record: any, tableIndex: number) => {
+                          const field = itemFields[tableIndex];
+                          if (!field) return null;
+                          const editable = isFieldEditable(`items[${field.name}].externalVendorSku`, field.name);
+                          return (
+                            <Form.Item name={[field.name, 'externalVendorSku']} style={{ margin: 0 }}>
+                              <Input 
+                                disabled={!editable}
+                                placeholder="업체 상품코드"
+                              />
+                            </Form.Item>
+                          );
+                        },
+                      },
+                      {
+                        title: '모델 번호',
+                        dataIndex: 'modelNo',
+                        key: 'modelNo',
+                        width: 141,
+                        align: 'center' as const,
+                        render: (_text: string, _record: any, tableIndex: number) => {
+                          const field = itemFields[tableIndex];
+                          if (!field) return null;
+                          const editable = isFieldEditable(`items[${field.name}].modelNo`, field.name);
+                          return (
+                            <Form.Item name={[field.name, 'modelNo']} style={{ margin: 0 }}>
+                              <Input 
+                                disabled={!editable}
+                                placeholder="모델번호"
+                              />
+                            </Form.Item>
+                          );
+                        },
+                      },
+                      {
+                        title: '상품 바코드',
+                        dataIndex: 'barcode',
+                        key: 'barcode',
+                        width: 240,
+                        align: 'center' as const,
+                        render: (_text: string, _record: any, tableIndex: number) => {
+                          const field = itemFields[tableIndex];
+                          if (!field) return null;
+                          const editable = isFieldEditable(`items[${field.name}].barcode`, field.name);
+                          return (
+                            <Form.Item name={[field.name, 'barcode']} style={{ margin: 0 }}>
+                              <Input 
+                                disabled={!editable}
+                                placeholder="바코드"
+                              />
+                            </Form.Item>
+                          );
+                        },
+                      },
+                      {
+                        title: '수정 / 삭제',
+                        key: 'action',
+                        width: 150,
+                        align: 'center' as const,
+                        fixed: 'right' as const,
+                        render: (_text: any, _record: any, tableIndex: number) => {
+                          const field = itemFields[tableIndex];
+                          if (!field) return null;
+                          const editable = isFieldEditable(`items[${field.name}]`, field.name);
+                          const canRemove = items.length > 1; // 최소 1개는 유지해야 함
+                          return (
+                            <Space>
+                              <Button 
+                                type="link" 
+                                size="small"
+                                disabled={!editable || readOnly}
+                                onClick={() => {
+                                  // 수정 기능: 해당 옵션 행으로 스크롤하거나 포커스
+                                  message.info('옵션 정보를 직접 수정할 수 있습니다.');
+                                }}
+                              >
+                                수정
+                              </Button>
+                              <Button 
+                                type="link" 
+                                danger
+                                size="small"
+                                icon={<DeleteOutlined />}
+                                disabled={!editable || !canRemove || readOnly}
+                                onClick={() => {
+                                  Modal.confirm({
+                                    title: '옵션 삭제',
+                                    content: '이 옵션을 삭제하시겠습니까?',
+                                    okText: '삭제',
+                                    okType: 'danger',
+                                    cancelText: '취소',
+                                    onOk: () => {
+                                      remove(field.name);
+                                      message.success('옵션이 삭제되었습니다.');
+                                    },
+                                  });
+                                }}
+                              >
+                                삭제
+                              </Button>
+                            </Space>
+                          );
+                        },
+                      },
+                    ];
+                  };
+
+                  return (
+                    <div>
+                      <div style={{ marginBottom: '16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
+                        <div style={{ fontSize: '14px', fontWeight: 600 }}>
+                          옵션 목록 (총 <span style={{ color: '#0073e9' }}>{items.length}</span> 개)
+                        </div>
+                        {!readOnly && items.length > 0 && (
+                          <BatchApplyToolbar form={form} />
+                        )}
+                      </div>
+                      {items.length > 0 ? (
+                        <Form.List name="items">
+                          {(itemFields, { remove }) => (
+                            <Table
+                              columns={getOptionTableColumns(itemFields, remove)}
+                              dataSource={itemFields.map((field) => {
+                                const item = form.getFieldValue(['items', field.name]) || {};
+                                return { ...item, key: field.key };
+                              })}
+                              pagination={false}
+                              scroll={{ x: 1200 }}
+                              size="small"
+                              bordered
+                            />
+                          )}
+                        </Form.List>
+                      ) : (
+                        <Empty description="옵션이 없습니다." />
+                      )}
+                    </div>
+                  );
+                  }}
+                </Form.Item>
               </FormSection>
               <FormSection
                 id="sales"
                 title="판매 정보"
+                defaultCollapsed={true}
               >
                 {readOnly ? (
                   <Descriptions column={2} bordered style={{ padding: '16px 0' }}>
@@ -1623,11 +2017,28 @@ const ProductUpdateModal: React.FC<ProductUpdateModalProps> = ({
                   </Descriptions>
                 )}
               </FormSection>
-              <FormSection
-                id="delivery"
-                title="배송"
-                required
-              >
+              <Form.Item shouldUpdate={(prevValues, currentValues) => 
+                prevValues.deliveryMethod !== currentValues.deliveryMethod ||
+                prevValues.deliveryChargeType !== currentValues.deliveryChargeType ||
+                prevValues.deliveryCompanyCode !== currentValues.deliveryCompanyCode ||
+                prevValues.deliveryCharge !== currentValues.deliveryCharge
+              } noStyle>
+                {() => {
+                  const deliveryMethod = form.getFieldValue('deliveryMethod') || productData?.deliveryMethod || '-';
+                  const deliveryChargeType = form.getFieldValue('deliveryChargeType') || productData?.deliveryChargeType || '-';
+                  const deliveryCompanyCode = form.getFieldValue('deliveryCompanyCode') || productData?.deliveryCompanyCode || '-';
+                  const deliveryCharge = form.getFieldValue('deliveryCharge') || productData?.deliveryCharge || 0;
+                  const summary = `${deliveryMethod} / ${deliveryChargeType} / ${deliveryCompanyCode} / ${deliveryCharge === 0 ? '무료배송' : deliveryCharge ? `${deliveryCharge.toLocaleString()}원` : '-'}`;
+                  
+                  return (
+                    <FormSection
+                      id="delivery"
+                      title="배송"
+                      required
+                      helpText="배송 정보"
+                      summary={summary}
+                      defaultCollapsed={true}
+                    >
                 {readOnly ? (
                   <Descriptions column={2} bordered style={{ padding: '16px 0' }}>
                     {renderDescriptionItem('deliveryMethod', '배송방법')}
@@ -1766,12 +2177,30 @@ const ProductUpdateModal: React.FC<ProductUpdateModalProps> = ({
                     )}
                   </Descriptions>
                 )}
-              </FormSection>
-              <FormSection
-                id="return"
-                title="반품/교환"
-                required
-              >
+                    </FormSection>
+                  );
+                }}
+              </Form.Item>
+              <Form.Item shouldUpdate={(prevValues, currentValues) => 
+                prevValues.returnChargeName !== currentValues.returnChargeName ||
+                prevValues.deliveryChargeOnReturn !== currentValues.deliveryChargeOnReturn ||
+                prevValues.returnCharge !== currentValues.returnCharge
+              } noStyle>
+                {() => {
+                  const returnChargeName = form.getFieldValue('returnChargeName') || productData?.returnChargeName || '-';
+                  const deliveryChargeOnReturn = form.getFieldValue('deliveryChargeOnReturn') || productData?.deliveryChargeOnReturn || 0;
+                  const returnCharge = form.getFieldValue('returnCharge') || productData?.returnCharge || 0;
+                  const summary = `반품지(${returnChargeName}) / 초도반품비(${deliveryChargeOnReturn ? `${deliveryChargeOnReturn.toLocaleString()}원` : '-'}) / 반품배송비(${returnCharge ? `${returnCharge.toLocaleString()}원` : '-'})`;
+                  
+                  return (
+                    <FormSection
+                      id="return"
+                      title="반품/교환"
+                      required
+                      helpText="반품/교환 정보"
+                      summary={summary}
+                      defaultCollapsed={true}
+                    >
                 {readOnly ? (
                   <Descriptions column={2} bordered style={{ padding: '16px 0' }}>
                     {renderDescriptionItem('returnCenterCode', '반품지센터코드')}
@@ -1898,11 +2327,16 @@ const ProductUpdateModal: React.FC<ProductUpdateModalProps> = ({
                     )}
                   </Descriptions>
                 )}
-              </FormSection>
+                    </FormSection>
+                  );
+                }}
+              </Form.Item>
               <FormSection
                 id="product-image"
                 title="상품이미지"
                 required
+                helpText="상품 이미지"
+                defaultCollapsed={false}
               >
                 {readOnly ? (
                   <div style={{ padding: '16px 0' }}>
@@ -1989,10 +2423,10 @@ const ProductUpdateModal: React.FC<ProductUpdateModalProps> = ({
                                         삭제
                                       </Button>
                                     </div>
-                                    <Form.Item name={[imageField.name, 'imageOrder']} label={renderLabelWithHelp('이미지표시순서')} required>
+                                    <Form.Item name={[imageField.name, 'imageOrder']} label={renderLabelWithHelp('이미지표시순서', undefined, true)} required>
                                       <InputNumber min={0} style={{ width: '100%' }} placeholder={fieldPlaceholders['이미지표시순서']} />
                                     </Form.Item>
-                                    <Form.Item name={[imageField.name, 'imageType']} label={renderLabelWithHelp('이미지타입')} required>
+                                    <Form.Item name={[imageField.name, 'imageType']} label={renderLabelWithHelp('이미지타입', undefined, true)} required>
                                       <Select 
                                         options={[
                                           { label: '정사각형 대표이미지', value: 'REPRESENTATION' },
@@ -2002,10 +2436,10 @@ const ProductUpdateModal: React.FC<ProductUpdateModalProps> = ({
                                         placeholder="이미지타입을 선택하세요"
                                       />
                                     </Form.Item>
-                                    <Form.Item name={[imageField.name, 'cdnPath']} label={renderLabelWithHelp('쿠팡CDN경로')}>
+                                    <Form.Item name={[imageField.name, 'cdnPath']} label={renderLabelWithHelp('쿠팡CDN경로', undefined, false)}>
                                       <Input placeholder={fieldPlaceholders['쿠팡CDN경로']} />
                                     </Form.Item>
-                                    <Form.Item name={[imageField.name, 'vendorPath']} label={renderLabelWithHelp('업체이미지경로')}>
+                                    <Form.Item name={[imageField.name, 'vendorPath']} label={renderLabelWithHelp('업체이미지경로', undefined, false)}>
                                       <Input placeholder={fieldPlaceholders['업체이미지경로']} />
                                     </Form.Item>
                                   </div>
@@ -2040,10 +2474,10 @@ const ProductUpdateModal: React.FC<ProductUpdateModalProps> = ({
                                         삭제
                                       </Button>
                                     </div>
-                                    <Form.Item name={[imageField.name, 'imageOrder']} label={renderLabelWithHelp('이미지표시순서')} required>
+                                    <Form.Item name={[imageField.name, 'imageOrder']} label={renderLabelWithHelp('이미지표시순서', undefined, true)} required>
                                       <InputNumber min={0} style={{ width: '100%' }} placeholder={fieldPlaceholders['이미지표시순서']} />
                                     </Form.Item>
-                                    <Form.Item name={[imageField.name, 'imageType']} label={renderLabelWithHelp('이미지타입')} required>
+                                    <Form.Item name={[imageField.name, 'imageType']} label={renderLabelWithHelp('이미지타입', undefined, true)} required>
                                       <Select 
                                         options={[
                                           { label: '정사각형 대표이미지', value: 'REPRESENTATION' },
@@ -2053,10 +2487,10 @@ const ProductUpdateModal: React.FC<ProductUpdateModalProps> = ({
                                         placeholder="이미지타입을 선택하세요"
                                       />
                                     </Form.Item>
-                                    <Form.Item name={[imageField.name, 'cdnPath']} label={renderLabelWithHelp('쿠팡CDN경로')}>
+                                    <Form.Item name={[imageField.name, 'cdnPath']} label={renderLabelWithHelp('쿠팡CDN경로', undefined, false)}>
                                       <Input placeholder={fieldPlaceholders['쿠팡CDN경로']} />
                                     </Form.Item>
-                                    <Form.Item name={[imageField.name, 'vendorPath']} label={renderLabelWithHelp('업체이미지경로')}>
+                                    <Form.Item name={[imageField.name, 'vendorPath']} label={renderLabelWithHelp('업체이미지경로', undefined, false)}>
                                       <Input placeholder={fieldPlaceholders['업체이미지경로']} />
                                     </Form.Item>
                                   </div>
@@ -2088,6 +2522,8 @@ const ProductUpdateModal: React.FC<ProductUpdateModalProps> = ({
                 id="contents"
                 title="상세설명"
                 required
+                helpText="상품 상세 설명"
+                defaultCollapsed={true}
               >
                 {readOnly ? (
                   <div style={{ padding: '16px 0' }}>
@@ -2720,6 +3156,12 @@ const ProductUpdateModal: React.FC<ProductUpdateModalProps> = ({
               <FormSection
                 id="search-tag"
                 title="검색어"
+                helpText="검색어 정보"
+                summary={(() => {
+                  const searchTags = form.getFieldValue('searchTags') || productData?.items?.[0]?.searchTags || [];
+                  return searchTags.length > 0 ? searchTags.map((tag: string) => `#${tag}`).join(' ') : undefined;
+                })()}
+                defaultCollapsed={true}
               >
                 {readOnly ? (
                   <Descriptions column={2} bordered style={{ padding: '16px 0' }}>
@@ -2764,6 +3206,12 @@ const ProductUpdateModal: React.FC<ProductUpdateModalProps> = ({
                 id="notice-category"
                 title="상품정보제공고시"
                 required
+                helpText="상품 고시 정보"
+                summary={(() => {
+                  const notices = form.getFieldValue('notices') || productData?.items?.[0]?.notices || [];
+                  return notices.length > 0 ? notices[0]?.noticeCategoryName || '기타 재화' : '기타 재화';
+                })()}
+                defaultCollapsed={true}
               >
                 {readOnly ? (
                   <div style={{ padding: '16px 0' }}>
@@ -2918,6 +3366,7 @@ const ProductUpdateModal: React.FC<ProductUpdateModalProps> = ({
               <FormSection
                 id="required-document"
                 title="구비서류"
+                defaultCollapsed={true}
               >
                 {readOnly ? (
                   <div style={{ padding: '16px 0' }}>

@@ -14,6 +14,16 @@ import time
 from collections import defaultdict
 logger = logging.getLogger(__name__)
 
+# 쿠팡 API 라우터 import
+try:
+    from .routers import coupang_router
+except ImportError:
+    try:
+        from routers import coupang_router
+    except ImportError:
+        coupang_router = None
+        logger.warning("쿠팡 API 라우터를 로드할 수 없습니다. routers/coupang_router.py 파일을 확인하세요.")
+
 # 중복 요청 방지를 위한 캐시 (요청 해시 -> 타임스탬프)
 _request_cache = defaultdict(lambda: {'timestamp': 0, 'response': None})
 _CACHE_TTL = 1.0  # 1초 내 동일 요청은 캐시 사용
@@ -64,6 +74,13 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# 쿠팡 API 라우터 등록
+if coupang_router:
+    app.include_router(coupang_router.router)
+    logger.info("쿠팡 API 라우터가 등록되었습니다.")
+else:
+    logger.warning("쿠팡 API 라우터가 등록되지 않았습니다.")
 
 @app.get("/health")
 async def health():

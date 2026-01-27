@@ -57,26 +57,51 @@ export const transformCoupangRequestBody = (body: any): any => {
     return body;
   }
   
+  // null 값 제거 헬퍼 함수
+  const removeNullValues = (obj: any): any => {
+    if (obj === null || obj === undefined) {
+      return undefined;
+    }
+    if (Array.isArray(obj)) {
+      const filtered = obj.map(item => removeNullValues(item)).filter(item => item !== undefined);
+      return filtered.length > 0 ? filtered : undefined;
+    }
+    if (typeof obj === 'object') {
+      const cleaned: any = {};
+      let hasValue = false;
+      Object.keys(obj).forEach(key => {
+        const value = removeNullValues(obj[key]);
+        if (value !== undefined && value !== null) {
+          cleaned[key] = value;
+          hasValue = true;
+        }
+      });
+      return hasValue ? cleaned : undefined;
+    }
+    return obj;
+  };
+
   const transformed = Array.isArray(body) ? [...body] : { ...body };
   
   if (Array.isArray(transformed)) {
-    return transformed.map((item: any) => {
+    const cleaned = transformed.map((item: any) => {
       if (typeof item === 'object' && item !== null) {
         return transformCoupangRequestBody(item);
       }
       return item;
-    });
+    }).filter(item => item !== null && item !== undefined);
+    return cleaned.length > 0 ? cleaned : undefined;
   }
   
   // 전화번호 필드를 E.164 형식으로 변환
-  if (transformed.companyContactNumber && transformed.companyContactNumber.trim() !== '') {
+  if (transformed.companyContactNumber && typeof transformed.companyContactNumber === 'string' && transformed.companyContactNumber.trim() !== '') {
     transformed.companyContactNumber = convertToE164(transformed.companyContactNumber);
   }
   // phoneNumber1은 반품지 API 스펙에 없으므로 변환하지 않음 (출고지 API용)
-  if (transformed.phoneNumber1 && transformed.phoneNumber1.trim() !== '') {
+  if (transformed.phoneNumber1 && typeof transformed.phoneNumber1 === 'string' && transformed.phoneNumber1.trim() !== '') {
     transformed.phoneNumber1 = convertToE164(transformed.phoneNumber1);
   }
-  if (transformed.phoneNumber2 && transformed.phoneNumber2.trim() !== '') {
+  if (transformed.phoneNumber2 && typeof transformed.phoneNumber2 === 'string' && transformed.phoneNumber2.trim() !== '') {
     transformed.phoneNumber2 = convertToE164(transformed.phoneNumber2);
   }
   
@@ -89,14 +114,16 @@ export const transformCoupangRequestBody = (body: any): any => {
             return transformCoupangRequestBody(item);
           }
           return item;
-        });
+        }).filter((item: any) => item !== null && item !== undefined);
       } else {
         transformed[key] = transformCoupangRequestBody(transformed[key]);
       }
     }
   }
   
-  return transformed;
+  // null 값 제거
+  const cleaned = removeNullValues(transformed);
+  return cleaned !== undefined ? cleaned : {};
 };
 
 /**

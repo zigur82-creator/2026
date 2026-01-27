@@ -51,8 +51,8 @@ async def get_products(
     search: Optional[str] = None,
     category: Optional[str] = None,
     site_name: Optional[str] = None,
-    sort_by: str = Query("CrawledAt", regex="^(CrawledAt|CreatedAt|ProductName|Price|Category)$"),
-    sort_order: str = Query("desc", regex="^(asc|desc)$"),
+    sort_by: str = Query("CrawledAt", pattern="^(CrawledAt|CreatedAt|ProductName|Price|Category)$"),
+    sort_order: str = Query("desc", pattern="^(asc|desc)$"),
     db: Session = Depends(get_db)
 ):
     """상품 목록 조회"""

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Modal, Button, Descriptions, Divider, Typography, Empty, Tag, FloatButton, Spin, Collapse, Tooltip, Image } from 'antd';
+import { Modal, Button, Descriptions, Divider, Typography, Empty, Tag, FloatButton, Spin, Collapse, Tooltip, Image, Table } from 'antd';
 import { VerticalAlignTopOutlined, UpOutlined, DownOutlined, QuestionCircleOutlined } from '@ant-design/icons';
 
 const { Text } = Typography;
@@ -191,6 +191,64 @@ const ApiDetailModal: React.FC<ApiDetailModalProps> = ({
         <Tooltip title={getHelpText()}>
           <QuestionCircleOutlined style={{ color: '#8c8c8c', cursor: 'help' }} />
         </Tooltip>
+      </div>
+    );
+  };
+
+  // FormSection 헬퍼 컴포넌트 (쿠팡 스타일)
+  const FormSection: React.FC<{
+    id: string;
+    title: string;
+    required?: boolean;
+    helpText?: string;
+    summary?: string;
+    footer?: React.ReactNode;
+    children: React.ReactNode;
+    defaultCollapsed?: boolean;
+  }> = ({ id, title, required = false, helpText, summary, footer, children, defaultCollapsed = false }) => {
+    const [isCollapsed, setIsCollapsed] = useState(defaultCollapsed);
+    return (
+      <div className="form-section form-section-border" style={{ marginBottom: '16px' }}>
+        <div 
+          className="form-section-header" 
+          onClick={() => setIsCollapsed(!isCollapsed)}
+          style={{ cursor: 'pointer' }}
+        >
+          <span className="form-section-title">
+            {title}
+            {required && <span className="form-section-required"></span>}
+            {helpText && (
+              <span className="form-section-help cursor-pointer" style={{ marginLeft: '8px', marginBottom: '4px' }}>
+                <Tooltip title={helpText}>
+                  <QuestionCircleOutlined style={{ fontSize: '14px', color: '#8c8c8c' }} />
+                </Tooltip>
+              </span>
+            )}
+            {summary && <div className="form-section-summary">{summary}</div>}
+          </span>
+          <button 
+            type="button"
+            className="form-section-btn-collapse cursor-pointer"
+            onClick={(e) => {
+              e.stopPropagation();
+              setIsCollapsed(!isCollapsed);
+            }}
+          >
+            {isCollapsed ? <DownOutlined /> : <UpOutlined />}
+          </button>
+        </div>
+        {!isCollapsed && (
+          <>
+            <div className="form-section-body">
+              {children}
+            </div>
+            {footer && (
+              <div className="form-section-footer">
+                {footer}
+              </div>
+            )}
+          </>
+        )}
       </div>
     );
   };
@@ -1294,34 +1352,505 @@ const ApiDetailModal: React.FC<ApiDetailModalProps> = ({
       });
     }
 
-    // 모든 키를 기본 활성화
-    const defaultActiveKeys = collapseItems.map(item => item.key);
+    // 카테고리 경로 포맷팅
+    const formatCategoryPath = (categoryCode?: number, categoryName?: string) => {
+      if (categoryName) return categoryName;
+      if (categoryCode) return `카테고리 코드: ${categoryCode}`;
+      return '-';
+    };
+
+    // 판매방식 포맷팅
+    const formatDeliveryMethod = (method?: string) => {
+      if (!method) return '-';
+      const methodMap: Record<string, string> = {
+        'SEQUENCIAL': '판매자배송',
+        'RFM': '로켓그로스',
+      };
+      return methodMap[method] || method;
+    };
+
+    // 배송비 종류 포맷팅
+    const formatDeliveryChargeType = (type?: string) => {
+      if (!type) return '-';
+      const typeMap: Record<string, string> = {
+        'FREE': '무료배송',
+        'CHARGE': '유료배송',
+        'CONDITIONAL_FREE': '조건부 무료배송',
+      };
+      return typeMap[type] || type;
+    };
+
+    // 옵션 테이블 컬럼 정의
+    const getOptionTableColumns = () => {
+      return [
+        {
+          title: '옵션명',
+          dataIndex: 'itemName',
+          key: 'itemName',
+          width: 300,
+          render: (text: string) => text || '-',
+        },
+        {
+          title: '정상가 (원)',
+          dataIndex: 'originalPrice',
+          key: 'originalPrice',
+          width: 141,
+          align: 'right' as const,
+          render: (value: number) => value ? value.toLocaleString() : '-',
+        },
+        {
+          title: '판매가 (원)',
+          dataIndex: 'salePrice',
+          key: 'salePrice',
+          width: 141,
+          align: 'right' as const,
+          render: (value: number) => value ? value.toLocaleString() : '-',
+        },
+        {
+          title: '재고수량',
+          dataIndex: 'maximumBuyCount',
+          key: 'maximumBuyCount',
+          width: 141,
+          align: 'right' as const,
+          render: (value: number) => value !== undefined && value !== null ? value.toLocaleString() : '-',
+        },
+        {
+          title: '판매상태',
+          dataIndex: 'status',
+          key: 'status',
+          width: 150,
+          render: (status: string) => {
+            if (!status) return '-';
+            return <Tag color={status === 'APPROVED' ? 'success' : 'default'}>{status}</Tag>;
+          },
+        },
+        {
+          title: '판매자상품코드',
+          dataIndex: 'externalVendorSku',
+          key: 'externalVendorSku',
+          width: 166,
+          render: (text: string) => text || '-',
+        },
+        {
+          title: '모델 번호',
+          dataIndex: 'modelNo',
+          key: 'modelNo',
+          width: 141,
+          render: (text: string) => text || '-',
+        },
+        {
+          title: '상품 바코드',
+          dataIndex: 'barcode',
+          key: 'barcode',
+          width: 240,
+          render: (text: string) => text || '-',
+        },
+      ];
+    };
 
     return (
       <Modal
-        title={renderTitle()}
+        title={
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <span>상품 등록</span>
+            <span className="required-label" style={{ fontSize: '12px', color: '#ff4d4f' }}>필수항목</span>
+          </div>
+        }
         open={visible}
         onCancel={onClose}
         footer={[
-          <Button key="close" type="primary" onClick={onClose}>
+          <Button key="close" onClick={onClose}>
             닫기
           </Button>,
         ]}
         centered
-        width={1200}
+        width={1400}
+        className="product-detail-modal"
+        styles={{
+          body: { padding: '0', maxHeight: '90vh', overflow: 'hidden', display: 'flex', flexDirection: 'column' }
+        }}
       >
+        <style>
+          {`
+            /* 쿠팡 스타일 form-section */
+            .product-detail-modal .form-section {
+              margin-bottom: 16px;
+              border: 1px solid #e8e8e8;
+              border-radius: 4px;
+              background: #fff;
+            }
+            .product-detail-modal .form-section-border {
+              border: 1px solid #e8e8e8;
+            }
+            .product-detail-modal .form-section-header {
+              display: flex;
+              justify-content: space-between;
+              align-items: center;
+              padding: 16px 20px;
+              border-bottom: 1px solid #e8e8e8;
+              background: #fafafa;
+              cursor: pointer;
+            }
+            .product-detail-modal .form-section-header:hover {
+              background: #f5f5f5;
+            }
+            .product-detail-modal .form-section-title {
+              display: flex;
+              align-items: center;
+              gap: 8px;
+              font-size: 16px;
+              font-weight: 600;
+              color: #333;
+              flex-wrap: wrap;
+            }
+            .product-detail-modal .form-section-required {
+              color: #ff4d4f;
+              margin-left: 4px;
+            }
+            .product-detail-modal .form-section-required::before {
+              content: '*';
+            }
+            .product-detail-modal .form-section-help {
+              margin-left: 8px;
+              color: #8c8c8c;
+              font-size: 14px;
+              cursor: pointer;
+            }
+            .product-detail-modal .form-section-help:hover {
+              color: #1890ff;
+            }
+            .product-detail-modal .form-section-btn-collapse {
+              background: none;
+              border: none;
+              cursor: pointer;
+              padding: 4px;
+              display: flex;
+              align-items: center;
+              justify-content: center;
+              color: #8c8c8c;
+            }
+            .product-detail-modal .form-section-btn-collapse:hover {
+              color: #333;
+            }
+            .product-detail-modal .form-section-body {
+              padding: 20px;
+            }
+            .product-detail-modal .form-section-footer {
+              padding: 12px 20px;
+              border-top: 1px solid #f0f0f0;
+              background: #fafafa;
+              font-size: 12px;
+              color: #8c8c8c;
+            }
+            .product-detail-modal .form-section-summary {
+              font-size: 12px;
+              color: #8c8c8c;
+              margin-top: 4px;
+              width: 100%;
+            }
+            .product-detail-modal .wrapper {
+              padding: 20px;
+            }
+            .product-detail-modal .ant-modal-body {
+              overflow-y: auto;
+            }
+          `}
+        </style>
         <Spin spinning={loading}>
           {!data && !loading ? (
-            <Empty description="상품 정보가 없습니다." />
+            <Empty description="상품 정보가 없습니다." style={{ padding: '40px' }} />
           ) : data ? (
             <div 
               ref={productScrollRef}
-              style={{ maxHeight: '70vh', overflowY: 'auto' }}
+              style={{ maxHeight: '90vh', overflowY: 'auto', padding: '0' }}
             >
-              <Collapse
-                defaultActiveKey={defaultActiveKeys}
-                items={collapseItems}
-              />
+              <div className="wrapper">
+                {/* 판매방식 선택 */}
+                <FormSection
+                  id="sales-method"
+                  title="판매방식 선택"
+                  required
+                  defaultCollapsed={false}
+                >
+                  <div style={{ display: 'flex', gap: '16px', alignItems: 'center' }}>
+                    <Tag color="default" style={{ padding: '8px 16px', fontSize: '14px' }}>
+                      판매자배송
+                    </Tag>
+                    <Tag color="blue" style={{ padding: '8px 16px', fontSize: '14px' }}>
+                      {formatDeliveryMethod(data.deliveryMethod)}
+                    </Tag>
+                  </div>
+                </FormSection>
+
+                {/* 노출상품명 */}
+                <FormSection
+                  id="display-product-name"
+                  title="노출상품명"
+                  required
+                  helpText="실제 쿠팡 판매페이지에서 노출될 상품명입니다."
+                  defaultCollapsed={false}
+                >
+                  <div style={{ width: '80%' }}>
+                    <div style={{ 
+                      padding: '12px', 
+                      border: '1px solid #d9d9d9', 
+                      borderRadius: '4px',
+                      backgroundColor: '#fafafa',
+                      fontSize: '14px'
+                    }}>
+                      {data.displayProductName || data.sellerProductName || '-'}
+                    </div>
+                    <div style={{ marginTop: '8px', fontSize: '12px', color: '#8c8c8c' }}>
+                      등록상품명(판매자관리용): {data.sellerProductName || '-'}
+                    </div>
+                  </div>
+                </FormSection>
+
+                {/* 카테고리 */}
+                <FormSection
+                  id="category"
+                  title="카테고리"
+                  required
+                  helpText="카테고리 정보"
+                  summary={formatCategoryPath(data.displayCategoryCode, data.categoryFullPath)}
+                  defaultCollapsed={false}
+                >
+                  <div style={{ padding: '12px', backgroundColor: '#fafafa', borderRadius: '4px' }}>
+                    <div><strong>카테고리 코드:</strong> {data.displayCategoryCode || '-'}</div>
+                    {data.categoryFullPath && (
+                      <div style={{ marginTop: '8px' }}>
+                        <strong>카테고리 경로:</strong> {data.categoryFullPath}
+                      </div>
+                    )}
+                    {data.commissionRateByCategory && (
+                      <div style={{ marginTop: '8px', color: '#1890ff' }}>
+                        판매수수료: {data.commissionRateByCategory}% (VAT 별도, 정률)
+                      </div>
+                    )}
+                  </div>
+                </FormSection>
+
+                {/* 옵션 */}
+                <FormSection
+                  id="options"
+                  title="옵션"
+                  required
+                  helpText="상품 옵션 정보"
+                  defaultCollapsed={false}
+                >
+                  {data.items && data.items.length > 0 ? (
+                    <div>
+                      <div style={{ marginBottom: '16px', fontSize: '14px', fontWeight: 600 }}>
+                        옵션 목록 (총 <span style={{ color: '#0073e9' }}>{data.items.length}</span> 개)
+                      </div>
+                      <Table
+                        columns={getOptionTableColumns()}
+                        dataSource={data.items.map((item: any, index: number) => ({ ...item, key: index }))}
+                        pagination={false}
+                        scroll={{ x: 1200 }}
+                        size="small"
+                        bordered
+                      />
+                    </div>
+                  ) : (
+                    <Empty description="옵션이 없습니다." />
+                  )}
+                </FormSection>
+
+                {/* 상품이미지 */}
+                {commonItemData?.images && commonItemData.images.length > 0 && (
+                  <FormSection
+                    id="product-images"
+                    title="상품이미지"
+                    required
+                    helpText="상품 이미지"
+                    defaultCollapsed={false}
+                  >
+                    <div>
+                      <div style={{ marginBottom: '16px', fontSize: '14px', fontWeight: 600 }}>
+                        대표이미지
+                      </div>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px' }}>
+                        {commonItemData.images
+                          .filter((img: any) => img.imageType === 'REPRESENTATION')
+                          .sort((a: any, b: any) => (a.imageOrder || 0) - (b.imageOrder || 0))
+                          .map((img: any, idx: number) => {
+                            const imageUrl = getImageUrl(img.cdnPath || img.vendorPath || '');
+                            return (
+                              <div key={idx} style={{ position: 'relative' }}>
+                                <Image
+                                  src={imageUrl}
+                                  alt={`대표이미지 ${idx + 1}`}
+                                  style={{ width: '140px', height: '140px', objectFit: 'contain', border: '1px solid #d9d9d9', borderRadius: '4px' }}
+                                  preview={{ src: imageUrl }}
+                                />
+                              </div>
+                            );
+                          })}
+                      </div>
+                      {commonItemData.images.filter((img: any) => img.imageType === 'DETAIL').length > 0 && (
+                        <>
+                          <div style={{ marginTop: '24px', marginBottom: '16px', fontSize: '14px', fontWeight: 600 }}>
+                            추가이미지 ({commonItemData.images.filter((img: any) => img.imageType === 'DETAIL').length}/9)
+                          </div>
+                          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px' }}>
+                            {commonItemData.images
+                              .filter((img: any) => img.imageType === 'DETAIL')
+                              .sort((a: any, b: any) => (a.imageOrder || 0) - (b.imageOrder || 0))
+                              .map((img: any, idx: number) => {
+                                const imageUrl = getImageUrl(img.cdnPath || img.vendorPath || '');
+                                return (
+                                  <div key={idx} style={{ position: 'relative' }}>
+                                    <Image
+                                      src={imageUrl}
+                                      alt={`추가이미지 ${idx + 1}`}
+                                      style={{ width: '140px', height: '140px', objectFit: 'contain', border: '1px solid #d9d9d9', borderRadius: '4px' }}
+                                      preview={{ src: imageUrl }}
+                                    />
+                                  </div>
+                                );
+                              })}
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  </FormSection>
+                )}
+
+                {/* 상세설명 */}
+                {commonItemData?.contents && commonItemData.contents.length > 0 && (
+                  <FormSection
+                    id="contents"
+                    title="상세설명"
+                    required
+                    helpText="상품 상세 설명"
+                    defaultCollapsed={true}
+                  >
+                    <div>
+                      {commonItemData.contents.map((content: any, idx: number) => (
+                        <div key={idx} style={{ marginBottom: '16px' }}>
+                          {content.contentDetails && content.contentDetails.map((detail: any, detailIdx: number) => (
+                            <div key={detailIdx} style={{ marginBottom: '8px' }}>
+                              {detail.detailType === 'IMAGE' ? (
+                                <Image
+                                  src={getImageUrl(detail.content)}
+                                  alt={`상세이미지 ${idx}-${detailIdx}`}
+                                  style={{ maxWidth: '100%', border: '1px solid #d9d9d9', borderRadius: '4px' }}
+                                  preview={{ src: getImageUrl(detail.content) }}
+                                />
+                              ) : (
+                                <div dangerouslySetInnerHTML={{ __html: detail.content }} />
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      ))}
+                    </div>
+                  </FormSection>
+                )}
+
+                {/* 상품 주요 정보 */}
+                <FormSection
+                  id="product-meta-info"
+                  title="상품 주요 정보"
+                  required
+                  summary={`${data.brand || '-'} / ${data.manufacture || '-'} / ${data.productOrigin || '-'} / ${data.taxType === 'TAX' ? '부가세 과세' : '부가세 비과세'}`}
+                  defaultCollapsed={true}
+                >
+                  <Descriptions column={2} bordered size="small">
+                    <Descriptions.Item label="브랜드">{data.brand || '-'}</Descriptions.Item>
+                    <Descriptions.Item label="제조사">{data.manufacture || '-'}</Descriptions.Item>
+                    <Descriptions.Item label="원산지">{data.productOrigin || '-'}</Descriptions.Item>
+                    <Descriptions.Item label="상품상태">{data.offerCondition || '-'}</Descriptions.Item>
+                    <Descriptions.Item label="과세여부">{data.taxType === 'TAX' ? '과세' : data.taxType === 'FREE' ? '비과세' : '-'}</Descriptions.Item>
+                    <Descriptions.Item label="병행수입여부">{data.parallelImported === 'PARALLEL_IMPORTED' ? '병행수입' : data.parallelImported === 'NOT_PARALLEL_IMPORTED' ? '병행수입 아님' : '-'}</Descriptions.Item>
+                    <Descriptions.Item label="해외구매대행여부">{data.overseasPurchased === 'OVERSEAS_PURCHASED' ? '해외구매대행' : data.overseasPurchased === 'NOT_OVERSEAS_PURCHASED' ? '해외구매대행 아님' : '-'}</Descriptions.Item>
+                    <Descriptions.Item label="19세이상">{commonItemData?.adultOnly === 'ADULT_ONLY' ? '19세이상 구매 가능' : commonItemData?.adultOnly === 'EVERYONE' ? '미성년자 구매 가능' : '-'}</Descriptions.Item>
+                  </Descriptions>
+                </FormSection>
+
+                {/* 검색어 */}
+                {commonItemData?.searchTags && commonItemData.searchTags.length > 0 && (
+                  <FormSection
+                    id="search-tags"
+                    title="검색어"
+                    helpText="검색어 정보"
+                    summary={commonItemData.searchTags.map((tag: string) => `#${tag}`).join(' ')}
+                    defaultCollapsed={true}
+                  >
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+                      {commonItemData.searchTags.map((tag: string, idx: number) => (
+                        <Tag key={idx} color="blue" style={{ fontSize: '14px', padding: '4px 12px' }}>
+                          #{tag}
+                        </Tag>
+                      ))}
+                    </div>
+                  </FormSection>
+                )}
+
+                {/* 상품정보제공고시 */}
+                {commonItemData?.notices && commonItemData.notices.length > 0 && (
+                  <FormSection
+                    id="notices"
+                    title="상품정보제공고시"
+                    required
+                    helpText="상품 고시 정보"
+                    summary={commonItemData.notices[0]?.noticeCategoryName || '기타 재화'}
+                    defaultCollapsed={true}
+                  >
+                    <div>
+                      {commonItemData.notices.map((notice: any, idx: number) => (
+                        <div key={idx} style={{ marginBottom: '12px', padding: '12px', border: '1px solid #d9d9d9', borderRadius: '4px' }}>
+                          <div><strong>{notice.noticeCategoryName}</strong> &gt; {notice.noticeCategoryDetailName}</div>
+                          <div style={{ marginTop: '8px' }}>{notice.content}</div>
+                        </div>
+                      ))}
+                    </div>
+                  </FormSection>
+                )}
+
+                {/* 배송 */}
+                <FormSection
+                  id="delivery"
+                  title="배송"
+                  required
+                  helpText="배송 정보"
+                  summary={`${data.deliveryMethod || '-'} / ${formatDeliveryChargeType(data.deliveryChargeType)} / ${data.deliveryCompanyCode || '-'} / ${data.deliveryCharge === 0 ? '무료배송' : data.deliveryCharge ? `${data.deliveryCharge.toLocaleString()}원` : '-'}`}
+                  defaultCollapsed={true}
+                >
+                  <Descriptions column={2} bordered size="small">
+                    <Descriptions.Item label="배송방법">{formatDeliveryMethod(data.deliveryMethod)}</Descriptions.Item>
+                    <Descriptions.Item label="택배사 코드">{data.deliveryCompanyCode || '-'}</Descriptions.Item>
+                    <Descriptions.Item label="배송비종류">{formatDeliveryChargeType(data.deliveryChargeType)}</Descriptions.Item>
+                    <Descriptions.Item label="기본배송비">{data.deliveryCharge ? `${data.deliveryCharge.toLocaleString()}원` : '-'}</Descriptions.Item>
+                    <Descriptions.Item label="조건부 무료배송 금액">{data.freeShipOverAmount ? `${data.freeShipOverAmount.toLocaleString()}원` : '-'}</Descriptions.Item>
+                    <Descriptions.Item label="초도반품배송비">{data.deliveryChargeOnReturn ? `${data.deliveryChargeOnReturn.toLocaleString()}원` : '-'}</Descriptions.Item>
+                    <Descriptions.Item label="도서산간 배송여부">{data.remoteAreaDeliverable || '-'}</Descriptions.Item>
+                    <Descriptions.Item label="묶음 배송여부">{data.unionDeliveryType || '-'}</Descriptions.Item>
+                    <Descriptions.Item label="출고지주소코드">{data.outboundShippingPlaceCode || '-'}</Descriptions.Item>
+                  </Descriptions>
+                </FormSection>
+
+                {/* 반품/교환 */}
+                <FormSection
+                  id="return"
+                  title="반품/교환"
+                  required
+                  helpText="반품/교환 정보"
+                  summary={`반품지(${data.returnChargeName || '-'}) / 초도반품비(${data.deliveryChargeOnReturn ? `${data.deliveryChargeOnReturn.toLocaleString()}원` : '-'}) / 반품배송비(${data.returnCharge ? `${data.returnCharge.toLocaleString()}원` : '-'})`}
+                  defaultCollapsed={true}
+                >
+                  <Descriptions column={2} bordered size="small">
+                    <Descriptions.Item label="반품지센터코드">{data.returnCenterCode || '-'}</Descriptions.Item>
+                    <Descriptions.Item label="반품지담당자명">{data.returnChargeName || '-'}</Descriptions.Item>
+                    <Descriptions.Item label="반품지연락처">{data.companyContactNumber || '-'}</Descriptions.Item>
+                    <Descriptions.Item label="반품배송비">{data.returnCharge ? `${data.returnCharge.toLocaleString()}원` : '-'}</Descriptions.Item>
+                    <Descriptions.Item label="반품지우편번호">{data.returnZipCode || '-'}</Descriptions.Item>
+                    <Descriptions.Item label="반품지주소" span={2}>{data.returnAddress || '-'}</Descriptions.Item>
+                    <Descriptions.Item label="반품지주소상세" span={2}>{data.returnAddressDetail || '-'}</Descriptions.Item>
+                  </Descriptions>
+                </FormSection>
+              </div>
             </div>
           ) : null}
         </Spin>

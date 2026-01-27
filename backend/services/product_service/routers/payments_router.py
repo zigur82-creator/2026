@@ -133,8 +133,8 @@ async def get_payments_sse(
     payment_status: Optional[str] = Query(None),
     start_date: Optional[str] = Query(None),
     end_date: Optional[str] = Query(None),
-    sort_by: str = Query("CreatedAt", regex="^(Id|UserId|PlanId|PaymentMethod|PaymentStatus|Amount|PaymentDate|CreatedAt)$"),
-    sort_order: str = Query("desc", regex="^(asc|desc)$"),
+    sort_by: str = Query("CreatedAt", pattern="^(Id|UserId|PlanId|PaymentMethod|PaymentStatus|Amount|PaymentDate|CreatedAt)$"),
+    sort_order: str = Query("desc", pattern="^(asc|desc)$"),
     token: Optional[str] = Query(None),
     authorization: Optional[str] = Header(None),
     db: Session = Depends(get_db)

@@ -27,8 +27,8 @@ async def get_system_logs(
     log_level: Optional[str] = Query(None),
     log_levels: Optional[str] = Query(None),
     source: Optional[str] = Query(None),
-    sort_by: str = Query("CreatedAt", regex="^(Id|LogLevel|Source|Message|CreatedAt)$"),
-    sort_order: str = Query("desc", regex="^(asc|desc)$"),
+    sort_by: str = Query("CreatedAt", pattern="^(Id|LogLevel|Source|Message|CreatedAt)$"),
+    sort_order: str = Query("desc", pattern="^(asc|desc)$"),
     db: Session = Depends(get_db)
 ):
     """시스템 로그 목록 조회"""
@@ -116,8 +116,8 @@ async def get_system_logs_sse(
     log_level: Optional[str] = Query(None),
     log_levels: Optional[str] = Query(None),
     source: Optional[str] = Query(None),
-    sort_by: str = Query("CreatedAt", regex="^(Id|LogLevel|Source|Message|CreatedAt)$"),
-    sort_order: str = Query("desc", regex="^(asc|desc)$"),
+    sort_by: str = Query("CreatedAt", pattern="^(Id|LogLevel|Source|Message|CreatedAt)$"),
+    sort_order: str = Query("desc", pattern="^(asc|desc)$"),
 ):
     """시스템 로그 목록 SSE 스트리밍"""
     async def event_generator():
