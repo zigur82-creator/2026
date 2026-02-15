@@ -134,6 +134,10 @@ def get_db():
         # 연결 테스트 (SQLAlchemy 2.0 문법)
         db.execute(text("SELECT 1"))
         yield db
+    except HTTPException:
+        if db:
+            db.close()
+        raise  # API/비즈니스 예외는 그대로 전파 (503으로 덮지 않음)
     except Exception as e:
         if db:
             db.close()

@@ -144,10 +144,19 @@ try:
         logger.warning("스케줄러 서비스를 가져올 수 없습니다. 백그라운드 스케줄러가 작동하지 않을 수 있습니다.")
         scheduler_service = None
     os.chdir(original_cwd)
-    # Product Service의 모든 라우트를 메인 앱에 포함
-    # 경로는 그대로 유지 (/api/products, /api/crawling/start 등)
+    # Product Service의 모든 라우트를 메인 앱에 포함 (Crawling/Marketplace와 동일하게 add_api_route 사용)
+    from fastapi.routing import APIRoute
     for route in product_app.routes:
-        app.routes.append(route)
+        if isinstance(route, APIRoute):
+            app.add_api_route(
+                route.path,
+                route.endpoint,
+                methods=route.methods,
+                name=route.name,
+                include_in_schema=route.include_in_schema,
+            )
+        else:
+            app.routes.append(route)
     product_app = product_app  # 참조 유지
     logger.info("Product Service 로드 완료")
 except Exception as e:
@@ -157,19 +166,19 @@ except Exception as e:
 
 try:
     # Crawling Service 임포트 및 라우트 포함
+    # 주의: "from main import app" 사용 시 product_service의 main과 sys.modules 충돌로
+    # crawling_service가 로드되지 않음. importlib로 고유 모듈명 사용 필수.
     crawling_service_path = BACKEND_DIR / "crawling_service"
     sys.path.insert(0, str(crawling_service_path))
     original_cwd = os.getcwd()
     os.chdir(crawling_service_path)
-    from main import app as crawling_app
-    
-    # 직접 함수 호출용 - importlib를 사용하여 명시적으로 모듈 로드
     import importlib.util
     crawling_main_file = crawling_service_path / "main.py"
     spec = importlib.util.spec_from_file_location("crawling_service_main", crawling_main_file)
     crawling_main_module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(crawling_main_module)
     crawling_app_module = crawling_main_module
+    crawling_app = crawling_app_module.app
     
     # 크롤링 모듈 경로를 환경변수로 설정 (product_service에서 사용)
     os.environ["CRAWLING_SERVICE_PATH"] = str(crawling_service_path)
@@ -217,11 +226,12 @@ try:
         import traceback
         logger.debug(traceback.format_exc())
     # Crawling Service의 모든 라우트를 메인 앱에 포함
-    # FastAPI의 include_router 방식 사용
     from fastapi.routing import APIRoute
+    domeggook_purchase_registered = False
     for route in crawling_app.routes:
         if isinstance(route, APIRoute):
-            # 라우트를 새로 생성하여 메인 앱에 추가
+            if "/api/domeggook/purchase" in str(route.path):
+                domeggook_purchase_registered = True
             app.add_api_route(
                 route.path,
                 route.endpoint,
@@ -230,29 +240,24 @@ try:
                 include_in_schema=route.include_in_schema
             )
         else:
-            # 기타 라우트는 그대로 추가
             app.routes.append(route)
-    crawling_app = crawling_app  # 참조 유지
-    logger.info("Crawling Service 로드 완료")
+    if domeggook_purchase_registered:
+        logger.info("Crawling Service 로드 완료 (domeggook purchase 포함)")
+    else:
+        logger.warning("Crawling Service 로드됐으나 /api/domeggook/purchase 미등록")
 except Exception as e:
     logger.error(f"Crawling Service 로드 실패: {e}")
     import traceback
     traceback.print_exc()
 
 try:
-    # Marketplace Service 임포트 및 라우트 포함
-    marketplace_service_path = BACKEND_DIR / "marketplace_service"
-    sys.path.insert(0, str(marketplace_service_path))
-    
-    # importlib를 사용하여 명시적으로 모듈 로드 (디렉토리 변경 없이)
-    import importlib.util
-    marketplace_main_file = marketplace_service_path / "main.py"
-    spec = importlib.util.spec_from_file_location("marketplace_service_main", marketplace_main_file)
-    marketplace_main_module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(marketplace_main_module)
+    # Marketplace Service: BACKEND_DIR 기준 패키지로 로드하여 .routers/.utils 상대 import 정상 동작
+    if str(BACKEND_DIR) not in sys.path:
+        sys.path.insert(0, str(BACKEND_DIR))
+    import marketplace_service.main as marketplace_main_module
     marketplace_app = marketplace_main_module.app
-    
-    print(f"Marketplace Service 모듈 로드 성공: {marketplace_main_file}")
+
+    print(f"Marketplace Service 모듈 로드 성공: {BACKEND_DIR / 'marketplace_service' / 'main.py'}")
     # Marketplace Service의 모든 라우트를 메인 앱에 포함
     # FastAPI의 include_router 방식 사용 (Crawling Service와 동일)
     from fastapi.routing import APIRoute, APIRouter

@@ -131,20 +131,24 @@ const MarketplaceSettingList = () => {
     setEditingSetting(setting);
     marketplaceSettingApi.getSetting(setting.id).then((response) => {
       const detail = response.data;
-      // user_configuration에서 업체코드 추출
+      // user_configuration에서 업체코드, Wing ID 추출 (컬럼 값 없을 때 fallback)
       let companyCode = '';
+      let vendorUserIdFromConfig = '';
       if (detail.user_configuration) {
         try {
           const config = JSON.parse(detail.user_configuration);
           companyCode = config.company_code || '';
+          vendorUserIdFromConfig = config.vendor_user_id || config.vendorUserId || '';
         } catch (e) {
           // JSON 파싱 실패 시 무시
         }
       }
-      
+      const wingId = detail.vendor_user_id ?? vendorUserIdFromConfig;
+
       form.setFieldsValue({
         marketplace_site_id: detail.marketplace_site_id,
         company_code: companyCode,
+        vendor_user_id: wingId,
         api_key: detail.api_key || '',
         api_secret: detail.api_secret || '',
       });
@@ -180,17 +184,18 @@ const MarketplaceSettingList = () => {
     try {
       const values = await form.validateFields();
       
-      // user_configuration JSON 생성 (업체코드 포함)
-      let userConfiguration = null;
-      if (values.company_code) {
-        userConfiguration = JSON.stringify({ company_code: values.company_code });
-      }
+      // user_configuration JSON 생성 (업체코드, Wing ID 포함)
+      const config: Record<string, string> = {};
+      if (values.company_code) config.company_code = values.company_code;
+      if (values.vendor_user_id?.trim()) config.vendor_user_id = values.vendor_user_id.trim();
+      const userConfiguration = Object.keys(config).length > 0 ? JSON.stringify(config) : null;
       
       if (editingSetting) {
         const updateData: MarketplaceSettingUpdateRequest = {
           api_key: values.api_key || undefined,
           api_secret: values.api_secret && values.api_secret.trim() ? values.api_secret : undefined,
           user_configuration: userConfiguration || undefined,
+          vendor_user_id: values.vendor_user_id?.trim() || undefined,
         };
         await marketplaceSettingApi.updateSetting(editingSetting.id, updateData);
         message.success('스토어 설정이 수정되었습니다.');
@@ -201,6 +206,7 @@ const MarketplaceSettingList = () => {
           api_key: values.api_key || undefined,
           api_secret: values.api_secret || undefined,
           user_configuration: userConfiguration || undefined,
+          vendor_user_id: values.vendor_user_id?.trim() || undefined,
         };
         await marketplaceSettingApi.createSetting(createData);
         message.success('스토어 설정이 생성되었습니다.');
@@ -241,8 +247,10 @@ const MarketplaceSettingList = () => {
       const response = await marketplaceSettingApi.getSetting(setting.id);
       const detail = response.data;
       
-      // API 테스트 페이지로 이동 (상태 전달)
-      navigate('/sellers/api-test', {
+      // API 문서 페이지로 이동 (상태 전달)
+      // marketplace 타입을 소문자로 변환하여 쿼리 파라미터로 전달
+      const marketplaceParam = detail.marketplace_type?.toLowerCase() || 'coupang';
+      navigate(`/sellers/apidocs?marketplace=${marketplaceParam}`, {
         state: {
           setting: detail,
           apiKey: detail.api_key,
@@ -428,6 +436,18 @@ const MarketplaceSettingList = () => {
       ),
     },
     {
+      key: 'vendor_user_id',
+      title: 'Wing ID',
+      dataIndex: 'vendor_user_id',
+      width: 140,
+      align: 'center',
+      render: (_, record) => (
+        <span style={{ fontSize: '12px' }}>
+          {record.marketplace_type === 'Coupang' ? (record.vendor_user_id || '-') : '-'}
+        </span>
+      ),
+    },
+    {
       key: 'api_key',
       title: 'Access Key',
       dataIndex: 'api_key',
@@ -567,8 +587,7 @@ const MarketplaceSettingList = () => {
   ];
 
   return (
-    <PageLayout>
-      <PageHeader />
+    <PageLayout header={<PageHeader />}>
       <div className="marketplace-setting-container">
         {/* 상단 통계 요약 카드 */}
         <div className="summary-section">
@@ -722,6 +741,20 @@ const MarketplaceSettingList = () => {
               label="업체코드"
             >
               <Input placeholder="업체코드를 입력하세요" />
+            </Form.Item>
+
+            <Form.Item
+              name="vendor_user_id"
+              label={
+                <span>
+                  Wing ID (쿠팡){' '}
+                  <Tooltip title="쿠팡 Wing 로그인 시 사용하는 ID. 출고지/반품지 조회 및 상품 등록 시 사용됩니다.">
+                    <QuestionCircleOutlined style={{ color: '#8c8c8c', cursor: 'help' }} />
+                  </Tooltip>
+                </span>
+              }
+            >
+              <Input placeholder="쿠팡 Wing 로그인 ID를 입력하세요" />
             </Form.Item>
 
             <Form.Item

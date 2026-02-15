@@ -62,6 +62,9 @@ logs/
 *.pyo
 *.pyd
 
+# 쿠팡 규격 보정용 리사이즈 이미지 (자동 생성)
+backend/services/product_service/static/resized/
+
 # Crawling (레거시 - 참고용으로 유지)
 # Crawling/ 폴더는 나중에 삭제 가능
 

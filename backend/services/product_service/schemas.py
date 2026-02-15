@@ -124,6 +124,7 @@ class MarketplaceSettingCreate(BaseModel):
     refresh_token: Optional[str] = None
     token_expires_at: Optional[str] = None
     user_configuration: Optional[str] = None
+    vendor_user_id: Optional[str] = None  # 쿠팡 Wing ID
 
 
 class MarketplaceSettingUpdate(BaseModel):
@@ -134,6 +135,7 @@ class MarketplaceSettingUpdate(BaseModel):
     refresh_token: Optional[str] = None
     token_expires_at: Optional[str] = None
     user_configuration: Optional[str] = None
+    vendor_user_id: Optional[str] = None  # 쿠팡 Wing ID
 
 
 class RegisteredProductCreate(BaseModel):

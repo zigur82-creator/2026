@@ -1,16 +1,20 @@
+/* ts-scm-fe ComponentWrapper와 동일 구조 */
 .layout-content {
+  display: flex;
+  flex-direction: column;
   flex: 1;
-  overflow: auto;
-  padding: 24px;
-  margin-top: 64px;
-  margin-left: var(--sidebar-width, 256px);
+  overflow-x: auto;
+  position: absolute;
+  top: 64px;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 0;
+  background-color: #ffffff;
   transition: all 0.3s ease;
-  min-height: calc(100vh - 64px);
-  background: var(--content-bg, #f5f5f5);
 }
 
 .layout-content.with-sidebar {
   margin-left: var(--sidebar-width, 256px);
   width: calc(100% - var(--sidebar-width, 256px));
 }
-

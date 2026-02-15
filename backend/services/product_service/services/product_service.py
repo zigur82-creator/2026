@@ -2,7 +2,7 @@
 상품 서비스 비즈니스 로직
 """
 from sqlalchemy.orm import Session
-from models import CrawledProduct, CrawlingJob, CrawlingSite
+from models import CrawledProduct, CrawlingJob, CrawlingSite, RegisteredProduct
 from datetime import datetime
 import json
 import re
@@ -56,8 +56,15 @@ class ProductService:
         
         return None
     
+    # 품절/판매종료 상품명 문구 (상품 수집 시 제외)
+    OUT_OF_STOCK_PRODUCT_NAME_PHRASE = "상품이 품절 또는 판매종료되었습니다"
+
     def should_skip_product(self, product: dict):
         """상품을 건너뛰어야 하는지 확인"""
+        # 조건 0: 품절/판매종료 상품 (상품명이 해당 문구인 경우)
+        product_name = (product.get("product_name") or product.get("name") or "").strip()
+        if product_name and self.OUT_OF_STOCK_PRODUCT_NAME_PHRASE in product_name:
+            return True, "품절 또는 판매종료 상품"
         # 조건 1: 이미지 사용불가
         detail_image_usage_allowed = product.get("detail_image_usage_allowed", "")
         if detail_image_usage_allowed == "사용불가":
@@ -232,7 +239,7 @@ class ProductService:
                             db.delete(existing_product)
                             db.commit()
                         else:
-                            # 기존 상품 업데이트
+                            # 기존 상품 업데이트 (금액, 재고, 옵션 등 정보 변경 반영)
                             existing_product.ProductName = product_name
                             existing_product.Price = price
                             existing_product.ProductUrl = product_url
@@ -287,7 +294,7 @@ class ProductService:
                             else:
                                 existing_product.OptionInfo = None
                             existing_product.DetailImageUsageAllowed = product_data.get("detail_image_usage_allowed")
-                            existing_product.ProductInfo = product_data.get("product_info")
+                            existing_product.ProductInfo = self._format_json_field(product_data.get("product_info"))
                             existing_product.ProductImageUrl = product_data.get("product_image_url")
                             existing_product.ProductNotice = self._format_json_field(product_data.get("product_notice"))
                             existing_product.TradeCondition = self._format_json_field(product_data.get("trade_condition"))
@@ -335,7 +342,7 @@ class ProductService:
                         CategoryCode=self._format_category_code(product_data.get("category_code")),
                         OptionInfo=self._format_json_field(product_data.get("option_info")),
                         DetailImageUsageAllowed=product_data.get("detail_image_usage_allowed"),
-                        ProductInfo=product_data.get("product_info"),
+                        ProductInfo=self._format_json_field(product_data.get("product_info")),
                         ProductImageUrl=product_data.get("product_image_url"),
                         ProductNotice=self._format_json_field(product_data.get("product_notice")),
                         TradeCondition=self._format_json_field(product_data.get("trade_condition")),
@@ -385,3 +392,52 @@ class ProductService:
             "fail_count": fail_count
         }
 
+    def refresh_pending_registered_products(self, db: Session, product_ids: List[int]) -> int:
+        """동기화로 갱신된 상품에 대해 등록대기(pending/failed) 리스트 정보 최신화.
+        해당 상품의 ApiRequestMessage를 비워 다음 조회 시 최신 상품 정보로 재생성되도록 한다."""
+        if not product_ids:
+            return 0
+        updated = db.query(RegisteredProduct).filter(
+            RegisteredProduct.ProductId.in_(product_ids),
+            RegisteredProduct.Status.in_(["pending", "failed"])
+        ).update(
+            {
+                RegisteredProduct.ApiRequestMessage: None,
+                RegisteredProduct.UpdatedAt: datetime.now()
+            },
+            synchronize_session="fetch"
+        )
+        db.commit()
+        return updated
+
+    def delete_product_by_url_if_out_of_stock(
+        self, db: Session, site: CrawlingSite, product_url: str
+    ) -> bool:
+        """동기화 시 품절/판매종료로 크롤링 결과가 없거나 해당 문구일 때, 기존 상품을 DB에서 삭제.
+        RegisteredProduct(등록대기 등) 선 삭제 후 CrawledProduct 삭제. 삭제 시 True 반환."""
+        if not product_url or not site:
+            return False
+        source_product_id = self.extract_product_id_from_url(product_url)
+        if not source_product_id:
+            existing = db.query(CrawledProduct).filter(
+                CrawledProduct.SourceSiteId == site.Id,
+                CrawledProduct.ProductUrl == product_url
+            ).first()
+        else:
+            existing = db.query(CrawledProduct).filter(
+                CrawledProduct.SourceSiteId == site.Id,
+                CrawledProduct.SourceProductId == source_product_id
+            ).first()
+        if not existing:
+            return False
+        product_id = existing.Id
+        deleted_reg = db.query(RegisteredProduct).filter(
+            RegisteredProduct.ProductId == product_id
+        ).delete()
+        db.delete(existing)
+        db.commit()
+        if deleted_reg:
+            print(f"[동기화] 품절/판매종료 상품 삭제: ProductId={product_id}, 등록건 {deleted_reg}건 함께 삭제")
+        else:
+            print(f"[동기화] 품절/판매종료 상품 삭제: ProductId={product_id}")
+        return True

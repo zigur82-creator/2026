@@ -30,7 +30,7 @@
 
 .summary-cards {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   gap: 16px;
 }
 
@@ -45,6 +45,16 @@
 .summary-card:hover {
   border-color: #1890ff;
   box-shadow: 0 2px 4px rgba(24, 144, 255, 0.1);
+}
+
+.summary-card-clickable {
+  cursor: pointer;
+}
+
+.summary-card-clickable.summary-card-active {
+  border-color: #1890ff;
+  background: #e6f7ff;
+  box-shadow: 0 2px 8px rgba(24, 144, 255, 0.2);
 }
 
 .card-header {
@@ -77,3 +87,162 @@
   }
 }
 
+/* 등록 상품 그리드 - 화면 너비에 맞춰 가로 스크롤 없음 */
+.store-registered-products-grid.data-table-container .data-table-wrapper {
+  overflow-x: hidden;
+}
+.store-registered-products-grid.data-table-container .data-table {
+  table-layout: fixed;
+  width: 100%;
+}
+
+/* 등록 상품 그리드 - 모든 셀 한 줄 표시 */
+.store-registered-products-grid.data-table-container td {
+  white-space: nowrap;
+}
+.store-registered-products-grid.data-table-container td:not(.column-fixed-right) > div {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+/* 삭제 버튼 셀: 클릭 영역 보장 */
+.store-registered-products-grid.data-table-container td > div.store-delete-product-btn {
+  overflow: visible;
+  min-width: 32px;
+  pointer-events: auto;
+}
+
+/* 쿠팡 상품 등록 정보 확인 및 수정 팝업 - 한글명 레이블 */
+.store-form-label-kr {
+  font-size: 14px;
+  color: rgb(0, 0, 0);
+  font-weight: 500;
+}
+
+/* 쿠팡 상품 등록 정보 확인 및 수정 팝업 - 필드명 레이블 */
+.store-form-label-field {
+  font-size: 13px;
+}
+
+/* 브랜드 변경 버튼 호버 */
+.store-brand-change-btn:hover:not(:disabled) {
+  border-color: #1890ff;
+  color: #1890ff;
+  background: #e6f7ff;
+}
+.store-brand-change-btn:active:not(:disabled) {
+  border-color: #096dd9;
+  color: #096dd9;
+}
+
+/* A 영역 JSON 표시 - 가로/세로 스크롤(얇게, auto), 패딩 */
+.store-diff-a-pre {
+  overflow-x: auto;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #e8e8e8 transparent;
+  padding: 16px 20px;
+}
+.store-diff-a-pre:hover {
+  scrollbar-color: #bfbfbf transparent;
+}
+.store-diff-a-pre::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.store-diff-a-pre::-webkit-scrollbar-thumb {
+  background: #e8e8e8;
+  border-radius: 3px;
+}
+.store-diff-a-pre::-webkit-scrollbar-thumb:hover {
+  background: #bfbfbf;
+}
+.store-diff-a-pre::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* 출고지 관리 테이블 - 행 높이, 컬럼 헤더 가운데 정렬 */
+.outbound-manage-card .ant-table-tbody > tr > td {
+  padding-top: 10px;
+  padding-bottom: 10px;
+}
+.outbound-manage-card .ant-table-thead > tr > th {
+  padding-top: 10px;
+  padding-bottom: 10px;
+  text-align: center;
+}
+
+/* 반품지 관리 카드 - 출고지 관리와 동일 여백 */
+.return-manage-card .ant-table-tbody > tr > td {
+  padding-top: 10px;
+  padding-bottom: 10px;
+}
+.return-manage-card .ant-table-thead > tr > th {
+  padding-top: 10px;
+  padding-bottom: 10px;
+  text-align: center;
+}
+
+/* 쿠팡 상품 등록 정보 확인 모달 - 본문 높이 채우기(밑 여백 제거) */
+.store-confirm-modal-body {
+  display: flex;
+  flex-direction: column;
+  min-height: 700px;
+  height: 700px;
+  overflow: hidden;
+}
+.store-confirm-modal-body .store-confirm-modal-body-inner {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* 쿠팡 상품 등록 정보 확인 모달 - A/B 영역 100% 높이 */
+.store-confirm-modal-tabs-wrapper .ant-tabs {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+.store-confirm-modal-tabs-wrapper .ant-tabs-content-holder {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+.store-confirm-modal-tabs-wrapper .ant-tabs-content {
+  height: 100%;
+}
+.store-confirm-modal-tabs-wrapper .ant-tabs-tabpane {
+  height: 100%;
+}
+.store-confirm-modal-tabs-wrapper .ant-tabs-tabpane > div {
+  height: 100%;
+}
+
+/* 옵션/가격 Collapse - 확장/축소 아이콘 2줄 가운데 배치 */
+.store-option-price-collapse .ant-collapse-header {
+  display: flex !important;
+  align-items: center !important;
+}
+.store-option-price-collapse .ant-collapse-expand-icon {
+  align-self: center;
+  padding: 20px 24px;
+}
+
+/* 필수항목 탭: 고시정보/속성/인증정보 영역 하단 테두리 및 패널 구분선 */
+.store-required-meta-scroll .ant-collapse-item {
+  border-bottom: 1px solid #e8e8e8;
+}
+.store-required-meta-scroll .ant-collapse-item:last-child {
+  border-bottom: 1px solid #e8e8e8;
+}
+.store-notice-categories-collapse .ant-collapse-item {
+  border-bottom: 1px solid #e8e8e8;
+}
+.store-notice-categories-collapse .ant-collapse-item:last-child {
+  border-bottom: 1px solid #e8e8e8;
+}

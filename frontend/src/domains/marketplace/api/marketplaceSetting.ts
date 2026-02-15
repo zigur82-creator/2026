@@ -22,6 +22,8 @@ export interface MarketplaceSetting {
   restricted?: boolean;
   registeredCount?: number | null;
   permittedCount?: number | null;
+  /** 쿠팡 Wing ID (user_configuration.vendor_user_id) */
+  vendor_user_id?: string | null;
 }
 
 export interface InflowStatus {
@@ -52,6 +54,7 @@ export interface MarketplaceSettingCreateRequest {
   refresh_token?: string;
   token_expires_at?: string;
   user_configuration?: string;
+  vendor_user_id?: string;
 }
 
 export interface MarketplaceSettingUpdateRequest {
@@ -62,6 +65,7 @@ export interface MarketplaceSettingUpdateRequest {
   refresh_token?: string;
   token_expires_at?: string;
   user_configuration?: string;
+  vendor_user_id?: string;
 }
 
 export interface MarketplaceSettingListResponse {

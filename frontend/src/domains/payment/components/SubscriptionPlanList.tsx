@@ -472,9 +472,7 @@ export default function SubscriptionPlanList() {
   ];
 
   return (
-    <PageLayout error={error}>
-      <PageHeader />
-      
+    <PageLayout error={error} header={<PageHeader />}>
       <TableActionBar>
         <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
           <button

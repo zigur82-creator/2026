@@ -271,6 +271,49 @@ def filter_valid_image_urls(image_urls, session=None):
     
     return valid_urls
 
+
+def fetch_safetykorea_cert_detail(cert_num):
+    """
+    인증번호로 제품안전정보센터(safetykorea.kr)에서 상세 인증정보 수집
+    https://www.safetykorea.kr/search/searchPop?certNum={certNum}&menu=search
+    """
+    if not cert_num or not re.match(r'^[A-Z0-9\-]+$', str(cert_num).strip()):
+        return None
+    cert_num = str(cert_num).strip()
+    url = f"https://www.safetykorea.kr/search/searchPop?certNum={quote(cert_num)}&menu=search"
+    try:
+        resp = requests.get(url, headers={'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'}, timeout=8)
+        resp.encoding = 'utf-8'
+        if resp.status_code != 200:
+            return None
+        soup = BeautifulSoup(resp.text, 'html.parser')
+        result = {'certNum': cert_num, 'url': url}
+        for section in soup.find_all('div', class_='section'):
+            tit = section.find('p', class_='tit')
+            sect_name = tit.get_text(strip=True) if tit else ''
+            table = section.find('table', class_='tb')
+            if not table:
+                continue
+            tbody = table.find('tbody')
+            rows = (tbody or table).find_all('tr')
+            for tr in rows:
+                th = tr.find('th')
+                td = tr.find('td')
+                if th and td:
+                    key = re.sub(r'\s*\([^)]*\)\s*', '', th.get_text(strip=True))
+                    value = td.get_text(strip=True) if td else ''
+                    if key and key not in ('인증번호',):
+                        result[key] = value
+            if sect_name == '제품사진':
+                img = section.find('img', src=True)
+                if img and img.get('src'):
+                    result['제품사진_url'] = img['src'] if img['src'].startswith('http') else urljoin('https://www.safetykorea.kr', img['src'])
+        return result if len(result) > 2 else None
+    except Exception as e:
+        print(f"[safetykorea] 인증번호 {cert_num} 조회 실패: {e}")
+        return None
+
+
 def crawl_product_detail(product_url, headers, session=None):
     """상품 상세 페이지 크롤링"""
     try:
@@ -370,7 +413,7 @@ def crawl_product_detail(product_url, headers, session=None):
             print(f"[상세 크롤링] 상세설명 이미지 사용불가 - 패스: {detail_image_allowed}")
             return None
         
-        # 상품명 (원본 그대로 저장)
+        # 상품명 (원본 그대로 저장, 도매꾹: 인증/배지 접두사 제거)
         product_name = ''
         print(f"[상세 크롤링] 상품명 추출 시작")
         name_elem = soup.find('h1', class_='productName') or \
@@ -379,9 +422,26 @@ def crawl_product_detail(product_url, headers, session=None):
                    soup.find(id='lInfoItemTitle')
         if name_elem:
             product_name = name_elem.get_text(strip=True)
-            print(f"[상세 크롤링] 상품명 추출 성공: {product_name}")
+            print(f"[상세 크롤링] 상품명 추출 성공 (원본): {product_name}")
         else:
-            print(f"[상세 크롤링] 상품명 요소를 찾을 수 없음")
+            h1_elem = soup.find('h1')
+            if h1_elem:
+                product_name = h1_elem.get_text(strip=True)
+                print(f"[상세 크롤링] 상품명 추출 성공 (h1 fallback): {product_name}")
+            else:
+                print(f"[상세 크롤링] 상품명 요소를 찾을 수 없음")
+        # 도매꾹: 상품명 앞 인증/배지 문구 제거 (예: "kc인증 크리스마스..." -> "크리스마스...")
+        if product_name:
+            for prefix in ('kc인증 ', 'KC인증 ', 'KC 인증 ', '공급자적합성확인 ', '어린이제품 '):
+                if product_name.startswith(prefix):
+                    product_name = product_name[len(prefix):].strip()
+                    print(f"[상세 크롤링] 상품명 접두사 제거 후: {product_name}")
+                    break
+        
+        # 품절/판매종료 상품 제외 (상품명이 해당 문구인 경우 수집하지 않음)
+        if product_name and "상품이 품절 또는 판매종료되었습니다" in product_name.strip():
+            print(f"[상세 크롤링] 품절/판매종료 상품 제외: {product_name[:80]}")
+            return None
         
         # 키워드 추출 (lInfoItemTitle에서 추출, 상품명은 원본 그대로 저장)
         keyword_list = []
@@ -459,9 +519,10 @@ def crawl_product_detail(product_url, headers, session=None):
                     purchase_quantity = int(qty_match.group(1))
                     print(f"[상세 크롤링] 최소구매수량 추출 (일반): {purchase_quantity}")
         
-        # 배송정보 (도매꾹 특화: 거래조건에서 찾기)
+        # 배송정보 (도매꾹 특화: 거래조건에서 찾기, 여러 행 수집)
         delivery_info = {}
-        # 거래조건에서 배송 관련 정보 찾기
+        delivery_parts = []
+        # 거래조건에서 배송 관련 정보 찾기 (여러 행 합침: 공급방법, 수량별비례, 추가배송비 등)
         info_duty_for_delivery = soup.find('div', id='lInfoDuty')
         if info_duty_for_delivery:
             info_duty_list_trade = info_duty_for_delivery.find('div', id='lInfoDutyListTrade')
@@ -473,20 +534,21 @@ def crawl_product_detail(product_url, headers, session=None):
                     if label and cell:
                         label_text = label.get_text(strip=True)
                         cell_text = cell.get_text(strip=True)
-                        if '공급방법' in label_text or '공급시기' in label_text or '배송' in label_text:
-                            delivery_info = {
-                                'text': cell_text,
-                                'free_shipping': '무료배송' in cell_text or '배송비무료' in cell_text or '무료' in cell_text,
-                                'shipping_fee': extract_price(re.search(r'배송비[:\s]*(\d+)', cell_text).group(1)) if re.search(r'배송비[:\s]*(\d+)', cell_text) else None,
-                                'method': cell_text
-                            }
-                            break
+                        if '공급방법' in label_text or '공급시기' in label_text or '배송' in label_text or '추가배송비' in label_text or '수량별' in label_text:
+                            delivery_parts.append(cell_text)
+                if delivery_parts:
+                    full_text = ' '.join(delivery_parts)
+                    delivery_info = {
+                        'text': full_text,
+                        'free_shipping': '무료배송' in full_text or '배송비무료' in full_text or '무료' in full_text,
+                        'shipping_fee': extract_price(re.search(r'배송비[:\s]*(\d+)', full_text).group(1)) if re.search(r'배송비[:\s]*(\d+)', full_text) else None,
+                        'method': full_text
+                    }
         
         # #lInfoViewItemInfoWrap 내에서도 찾기
         if not delivery_info:
             info_wrap_for_delivery = soup.find('div', id='lInfoViewItemInfoWrap')
             if info_wrap_for_delivery:
-                # 모든 라벨 찾아서 배송 관련 확인
                 all_labels = info_wrap_for_delivery.find_all('label', class_='lTblCellLabel')
                 for label in all_labels:
                     label_text = label.get_text(strip=True)
@@ -499,7 +561,8 @@ def crawl_product_detail(product_url, headers, session=None):
                                 delivery_info = {
                                     'text': delivery_text,
                                     'free_shipping': '무료배송' in delivery_text or '배송비무료' in delivery_text or '무료' in delivery_text,
-                                    'shipping_fee': extract_price(re.search(r'배송비[:\s]*(\d+)', delivery_text).group(1)) if re.search(r'배송비[:\s]*(\d+)', delivery_text) else None
+                                    'shipping_fee': extract_price(re.search(r'배송비[:\s]*(\d+)', delivery_text).group(1)) if re.search(r'배송비[:\s]*(\d+)', delivery_text) else None,
+                                    'method': delivery_text
                                 }
                                 break
         
@@ -518,30 +581,56 @@ def crawl_product_detail(product_url, headers, session=None):
         if delivery_info:
             print(f"[상세 크롤링] 배송정보 추출: {delivery_info}")
         
-        # 재고수량 - XPath: //*[@id="lInfoBody"]/div[2]/table/tbody/tr[4]/td/text()
+        # 재고수량 - 도매꾹: 라벨 기반 검색 우선, XPath/옵션합산 fallback
         stock_quantity = None
-        # 방법 1: XPath 기반 - #lInfoBody > div[2] > table > tbody > tr[4] > td
+        # 방법 1: #lInfoBody 테이블에서 "재고수량" 행 찾기 (행 순서 가변 대응)
         info_body_for_stock = soup.find('div', id='lInfoBody')
         if info_body_for_stock:
-            divs = info_body_for_stock.find_all('div', recursive=False)
-            if len(divs) >= 2:
-                second_div = divs[1]  # div[2] (0-based index)
-                table = second_div.find('table')
-                if table:
-                    tbody = table.find('tbody')
-                    if tbody:
+            for table in info_body_for_stock.find_all('table'):
+                tbody = table.find('tbody')
+                if not tbody:
+                    tbody = table
+                for tr in tbody.find_all('tr', recursive=False):
+                    tds = tr.find_all('td')
+                    if len(tds) >= 2:
+                        first_text = tds[0].get_text(strip=True)
+                        if '재고수량' in first_text or ('재고' in first_text and '수량' in first_text):
+                            stock_text = tds[1].get_text(strip=True) if len(tds) > 1 else tds[0].get_text(strip=True)
+                            stock_text_clean = stock_text.replace(',', '').replace('개', '').strip()
+                            stock_match = re.search(r'(\d+)', stock_text_clean)
+                            if stock_match:
+                                stock_quantity = int(stock_match.group(1))
+                                print(f"[상세 크롤링] 재고수량 추출 (lInfoBody 라벨): {stock_quantity} (원본: {stock_text})")
+                                break
+                    elif len(tds) == 1:
+                        cell_text = tds[0].get_text(strip=True)
+                        if '재고수량' in cell_text or ('재고' in cell_text and '개' in cell_text):
+                            stock_match = re.search(r'(\d+)', cell_text.replace(',', '').replace('개', ''))
+                            if stock_match:
+                                stock_quantity = int(stock_match.group(1))
+                                print(f"[상세 크롤링] 재고수량 추출 (lInfoBody 단일셀): {stock_quantity}")
+                                break
+                if stock_quantity is not None:
+                    break
+            # 방법 1-2: XPath 고정 (tr[4]) fallback
+            if stock_quantity is None:
+                divs = info_body_for_stock.find_all('div', recursive=False)
+                if len(divs) >= 2:
+                    second_div = divs[1]
+                    table = second_div.find('table')
+                    if table:
+                        tbody = table.find('tbody') or table
                         rows = tbody.find_all('tr', recursive=False)
                         if len(rows) >= 4:
-                            fourth_row = rows[3]  # tr[4] (0-based index)
+                            fourth_row = rows[3]
                             td = fourth_row.find('td')
                             if td:
                                 stock_text = td.get_text(strip=True)
-                                # 쉼표 제거 후 숫자 추출 (예: "297,420개" -> 297420)
                                 stock_text_clean = stock_text.replace(',', '').replace('개', '').strip()
                                 stock_match = re.search(r'(\d+)', stock_text_clean)
                                 if stock_match:
                                     stock_quantity = int(stock_match.group(1))
-                                    print(f"[상세 크롤링] 재고수량 추출 (XPath): {stock_quantity} (원본: {stock_text})")
+                                    print(f"[상세 크롤링] 재고수량 추출 (XPath tr[4]): {stock_quantity} (원본: {stock_text})")
         
         # 방법 2: #lInfoViewItemInfoWrap 내에서 찾기
         if stock_quantity is None:
@@ -551,7 +640,8 @@ def crawl_product_detail(product_url, headers, session=None):
                 all_labels = info_wrap_for_stock.find_all('label', class_='lTblCellLabel')
                 for label in all_labels:
                     label_text = label.get_text(strip=True)
-                    if '재고' in label_text or '수량' in label_text or '재고수량' in label_text:
+                    # '구매수량'과 구분: '재고수량' 또는 '재고'와 '수량'이 함께 있는 라벨만
+                    if '재고수량' in label_text or ('재고' in label_text and '수량' in label_text):
                         stock_row = label.find_parent('div', class_='lTblRow')
                         if stock_row:
                             stock_cell = stock_row.find('div', class_='lTblCell')
@@ -602,6 +692,27 @@ def crawl_product_detail(product_url, headers, session=None):
                     origin_cell = origin_row.find('td')
                     if origin_cell:
                         origin = origin_cell.get_text(strip=True)
+        
+        # 모델명/제조사 (도매꾹 상품정보 테이블 #lInfoViewItemInfoWrap, 원산지와 동일 방식)
+        model_name = ''
+        manufacturer = ''
+        if info_wrap_for_origin:
+            for label_pattern, var_ref in [(r'모델명', 'model_name'), (r'제조사', 'manufacturer')]:
+                lbl = info_wrap_for_origin.find('label', string=re.compile(label_pattern))
+                if lbl:
+                    row = lbl.find_parent('div', class_='lTblRow')
+                    if row:
+                        cell = row.find('div', class_='lTblCell')
+                        if cell:
+                            val = cell.get_text(strip=True)
+                            if label_pattern == r'모델명':
+                                model_name = val
+                            else:
+                                manufacturer = val
+            if model_name:
+                print(f"[상세 크롤링] 모델명 추출: {model_name}")
+            if manufacturer:
+                print(f"[상세 크롤링] 제조사 추출: {manufacturer}")
         
         # 옵션정보 - XPath: //*[@id="lPayInfoBody"]/table/tbody/tr/td/div[1]/div/div/div[2]
         option_info = []
@@ -1933,6 +2044,52 @@ def crawl_product_detail(product_url, headers, session=None):
                         value = td.get_text(strip=True)
                         product_notice[key] = value
         
+        # 인증정보 블록(ul#lSafetyCert)에서 KC인증 등 추출 → product_notice에 병합 (쿠팡 고시 인증/허가 매핑용)
+        # + 인증번호로 safetykorea.kr에서 상세 정보 수집
+        # '상세정보 별도표기'는 placeholder이므로 lSafetyCert/product_info_dict에서 실제 인증정보 추출 시도
+        _empty_or_placeholder = lambda v: not (v or '').strip() or (v or '').strip() == '상세정보 별도표기'
+        safety_cert_details = []
+        _cert_key = "법에 의한 인증·허가 등을 받았음을 확인할 수 있는 경우 그에 대한 사항"
+        existing_cert = product_notice.get(_cert_key) or product_notice.get("인증") or product_notice.get("허가")
+        if _empty_or_placeholder(existing_cert):
+            safety_cert = soup.find('ul', id='lSafetyCert')
+            if safety_cert:
+                cert_parts = []
+                cert_nums = []
+                for li in safety_cert.find_all('li'):
+                    title_el = li.find('div', class_='lCertTitle')
+                    num_el = li.find('div', class_='lCertNum')
+                    if title_el and num_el:
+                        title = title_el.get_text(strip=True)
+                        raw_num = (num_el.get_text(strip=True) or '').replace('자세히보기', '').replace('>', '').strip()
+                        cert_num_match = re.search(r'([A-Z]{2}\d+[A-Z0-9\-]*)', raw_num)
+                        cert_num = cert_num_match.group(1) if cert_num_match else raw_num.split()[0] if raw_num.split() else None
+                        if cert_num:
+                            cert_parts.append(f"{title}: {cert_num}")
+                            cert_nums.append(cert_num)
+                if cert_parts:
+                    product_notice[_cert_key] = ' / '.join(cert_parts)
+                    print(f"[상세 크롤링] 인증정보 추출 (lSafetyCert): {product_notice[_cert_key]}")
+                for cn in cert_nums:
+                    detail = fetch_safetykorea_cert_detail(cn)
+                    if detail:
+                        safety_cert_details.append(detail)
+                        print(f"[상세 크롤링] safetykorea 인증상세 수집: {cn} ({detail.get('인증상태', '')})")
+            elif product_info_dict.get('인증정보'):
+                product_notice[_cert_key] = product_info_dict['인증정보'].replace('자세히보기', '').replace('>', '').strip()
+                cert_num_match = re.search(r'([A-Z]{2}\d+[A-Z0-9\-]*)', product_notice[_cert_key])
+                if cert_num_match:
+                    detail = fetch_safetykorea_cert_detail(cert_num_match.group(1))
+                    if detail:
+                        safety_cert_details.append(detail)
+                print(f"[상세 크롤링] 인증정보 추출 (product_info fallback): {product_notice[_cert_key][:80]}...")
+        
+        # 상품정보 테이블에서 추출한 모델명/제조사를 product_notice에 반영 (쿠팡 고시 매핑용)
+        if model_name and _empty_or_placeholder(product_notice.get('모델명')):
+            product_notice['모델명'] = model_name
+        if manufacturer and _empty_or_placeholder(product_notice.get('제조사')):
+            product_notice['제조사'] = manufacturer
+        
         # 거래조건에 관한 정보 (도매꾹 특화: #lInfoDuty 내 #lInfoDutyListTrade)
         trade_condition = {}
         if info_duty:
@@ -2058,6 +2215,34 @@ def crawl_product_detail(product_url, headers, session=None):
         if return_exchange_info:
             print(f"[상세 크롤링] 반품/교환정보 추출: {len(return_exchange_info)}개 항목")
         
+        # 재고수량 fallback: 옵션별 재고 합산 (도매꾹 옵션만 있을 때)
+        if stock_quantity is None and option_info:
+            option_stocks = []
+            for o in option_info:
+                s = o.get('stock')
+                if s is None:
+                    continue
+                if isinstance(s, (int, float)):
+                    option_stocks.append(int(s))
+                elif isinstance(s, str) and s.strip().isdigit():
+                    option_stocks.append(int(s.strip()))
+            if option_stocks:
+                stock_quantity = sum(option_stocks)
+                print(f"[상세 크롤링] 재고수량 추출 (옵션 합산): {stock_quantity}")
+        
+        # safetykorea 인증상세 → product_info에 병합
+        if safety_cert_details and product_info:
+            try:
+                pi = json.loads(product_info) if isinstance(product_info, str) else (product_info or {})
+                if isinstance(pi, dict):
+                    pi['safety_cert_details'] = safety_cert_details
+                    product_info = json.dumps(pi, ensure_ascii=False)
+                    print(f"[상세 크롤링] product_info에 safety_cert_details 병합: {len(safety_cert_details)}건")
+            except Exception as e:
+                print(f"[상세 크롤링] safety_cert_details 병합 실패: {e}")
+        elif safety_cert_details:
+            product_info = json.dumps({'safety_cert_details': safety_cert_details}, ensure_ascii=False)
+        
         # 키워드를 JSON 배열 형식으로 변환
         keyword_json = None
         print(f"[상세 크롤링] 키워드 JSON 변환 시작: keyword_list={keyword_list}")
@@ -2066,6 +2251,11 @@ def crawl_product_detail(product_url, headers, session=None):
             print(f"[상세 크롤링] 키워드 JSON 변환 성공: keyword_json={keyword_json}")
         else:
             print(f"[상세 크롤링] 키워드가 비어있으므로 JSON 변환하지 않음")
+        
+        # 이미지 1장인 경우 수집 제외 (2장 이상만 수집)
+        if not image_urls or len(image_urls) <= 1:
+            print(f"[상세 크롤링] 이미지 1장 이하라 수집 제외: {len(image_urls or [])}개")
+            return None
         
         result = {
             'product_name': product_name,  # 원본 상품명 그대로 저장
@@ -2168,6 +2358,12 @@ async def crawl_domeggook(request: dict):
             
             detail_data = crawl_product_detail(product_url, headers)
             if detail_data:
+                if detail_data.get('purchase_quantity', 1) > 1:
+                    return {
+                        "success": False,
+                        "error": f"최소구매수량이 1개가 아닌 상품은 수집하지 않습니다. (현재: {detail_data.get('purchase_quantity')}개)"
+                    }
+                detail_data['purchase_quantity'] = 1  # 도매꾹 수집 시 최소수량 1개만 사용
                 products.append(detail_data)
                 return {
                     "success": True,
@@ -2209,13 +2405,16 @@ async def crawl_domeggook(request: dict):
                             detail_data = crawl_product_detail(task['url'], headers, session=session)
                             session.close()
                             if detail_data:
+                                if detail_data.get('purchase_quantity', 1) > 1:
+                                    print(f"[상세 크롤링] 최소구매수량 1개만 수집: 건너뜀 (최소 {detail_data.get('purchase_quantity')}개): {task['name']}")
+                                    return None
                                 print(f"[상세 크롤링] 성공: {task['name']}")
                                 return {
                                     "rank": task['rank'],
                                     "name": detail_data.get('product_name') or task['name'],
                                     "keyword": detail_data.get('keyword'),  # 추출된 키워드 (JSON 형식)
                                     "price": detail_data.get('price') or task['price'],
-                                    "purchase_quantity": detail_data.get('purchase_quantity') or int(task['min_qty']),
+                                    "purchase_quantity": 1,  # 도매꾹 수집 시 최소수량 1개만 사용
                                     "delivery_info": detail_data.get('delivery_info'),
                                     "stock_quantity": detail_data.get('stock_quantity'),
                                     "origin": detail_data.get('origin'),
@@ -2437,11 +2636,14 @@ async def crawl_domeggook(request: dict):
                             detail_data = crawl_product_detail(task['url'], headers, session=session)
                             session.close()
                             if detail_data:
+                                if detail_data.get('purchase_quantity', 1) > 1:
+                                    print(f"[상세 크롤링] 최소구매수량 1개만 수집: 건너뜀 (최소 {detail_data.get('purchase_quantity')}개): {task['name']}")
+                                    return None
                                 return {
                                     "name": detail_data.get('product_name') or task['name'],
                                     "keyword": detail_data.get('keyword'),  # 추출된 키워드 (JSON 형식)
                                     "price": detail_data.get('price') or task['price'],
-                                    "purchase_quantity": detail_data.get('purchase_quantity') or int(task['min_qty']),
+                                    "purchase_quantity": 1,  # 도매꾹 수집 시 최소수량 1개만 사용
                                     "delivery_info": detail_data.get('delivery_info'),
                                     "stock_quantity": detail_data.get('stock_quantity'),
                                     "origin": detail_data.get('origin'),

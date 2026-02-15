@@ -5,8 +5,33 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 import os
+import sys
 import asyncio
-import logging
+from pathlib import Path
+
+# 공통 라이브러리 경로 추가
+shared_path = Path(__file__).parent.parent.parent / "shared"
+if str(shared_path) not in sys.path:
+    sys.path.insert(0, str(shared_path))
+
+# 공통 라이브러리 사용
+try:
+    from common import config, setup_logger, LoggingMiddleware
+    USE_SHARED_LIB = True
+except ImportError:
+    import logging
+    USE_SHARED_LIB = False
+    logging.basicConfig(
+        level=logging.INFO,
+        format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
+        datefmt='%Y-%m-%d %H:%M:%S'
+    )
+
+# 로거 설정
+if USE_SHARED_LIB:
+    logger = setup_logger(__name__, level=config.LOG_LEVEL)
+else:
+    logger = logging.getLogger(__name__)
 
 from database import engine
 from models import Base
@@ -26,13 +51,7 @@ from routers.schedulers_router import router as schedulers_router, set_scheduler
 from routers.system_router import router as system_router
 from routers.subscription_router import router as subscription_router
 from routers.payments_router import router as payments_router
-
-logging.basicConfig(
-    level=logging.INFO,
-    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
-    datefmt='%Y-%m-%d %H:%M:%S'
-)
-logger = logging.getLogger(__name__)
+from routers.supplier_names_router import router as supplier_names_router
 
 # 데이터베이스 테이블 생성 (연결 실패 시에도 서비스는 계속 실행)
 try:
@@ -83,6 +102,7 @@ app = FastAPI(
     lifespan=lifespan
 )
 
+# CORS 설정
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -91,6 +111,10 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+# 로깅 미들웨어 추가 (공통 라이브러리 사용 가능한 경우)
+if USE_SHARED_LIB:
+    app.add_middleware(LoggingMiddleware)
+
 # 의존성 주입
 # 크롤링 모듈이 환경변수로 전달될 수 있음 (통합 실행 시)
 crawling_module = None
@@ -98,8 +122,15 @@ if os.getenv("CRAWLING_MODULE_AVAILABLE") == "true":
     # 통합 실행 시 크롤링 모듈을 직접 전달받을 수 있도록 준비
     # 실제 모듈은 main.py에서 나중에 설정됨
     pass
+
+# 크롤링 서비스 URL 설정 (공통 라이브러리 사용 가능한 경우)
+if USE_SHARED_LIB:
+    crawling_service_url = config.CRAWLING_SERVICE_URL
+else:
+    crawling_service_url = os.getenv("CRAWLING_SERVICE_URL", "http://localhost:8002")
+
 crawling_client = CrawlingClient(
-    base_url=os.getenv("CRAWLING_SERVICE_URL", "http://localhost:8002"),
+    base_url=crawling_service_url,
     crawling_module=crawling_module  # 통합 실행 시 모듈 전달
 )
 
@@ -127,6 +158,7 @@ app.include_router(schedulers_router, prefix="/api/schedulers", tags=["스케줄
 app.include_router(system_router, prefix="/api/system", tags=["시스템"])
 app.include_router(subscription_router, prefix="/api", tags=["구독"])
 app.include_router(payments_router, prefix="/api/payments", tags=["결제"])
+app.include_router(supplier_names_router, prefix="/api/admin", tags=["공급사명관리"])
 
 @app.get("/health")
 async def health():

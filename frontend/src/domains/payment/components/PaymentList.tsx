@@ -335,17 +335,20 @@ const PaymentList = () => {
   ];
 
   return (
-    <PageLayout>
-      <PageHeader 
-        title="결제 관리"
-        rightContent={
-          <ConnectionStatus 
-            connected={sseConnected}
-            connectedText="실시간 모니터링중"
-            disconnectedText="연결끊김"
-          />
-        }
-      />
+    <PageLayout
+      header={
+        <PageHeader
+          title="결제 관리"
+          rightContent={
+            <ConnectionStatus
+              connected={sseConnected}
+              connectedText="실시간 모니터링중"
+              disconnectedText="연결끊김"
+            />
+          }
+        />
+      }
+    >
       <TableActionBar>
         <div className="table-action-buttons" style={{ display: 'flex', justifyContent: 'space-between', width: '100%' }}>
           <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>

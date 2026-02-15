@@ -1,0 +1,8 @@
+/* search-table 레이아웃 - ProductList 스타일 */
+.search-table-page-layout .search-table-page-content {
+  overflow: hidden;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}

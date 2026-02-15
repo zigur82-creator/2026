@@ -277,6 +277,7 @@ class UserMarketplaceSetting(Base):
     TokenExpiresAt = Column(DateTime, nullable=True)  # 토큰 만료 시간
     LastRegisteredAt = Column(DateTime, nullable=True)  # 마지막 상품등록 시간
     UserConfiguration = Column(Text)  # 사용자별 추가 설정 (JSON 형식)
+    VendorUserId = Column(String(200), nullable=True)  # 쿠팡 Wing ID (업체사용자ID)
     CreatedAt = Column(DateTime, default=datetime.now)
     UpdatedAt = Column(DateTime, default=datetime.now, onupdate=datetime.now)
     
@@ -292,15 +293,66 @@ class RegisteredProduct(Base):
     ProductId = Column(Integer, ForeignKey("AS_Products.Id"), nullable=False)  # 크롤링된 상품 ID
     UserMarketplaceSettingId = Column(Integer, ForeignKey("AS_UserMarketplaceSettings.Id"), nullable=False)
     Status = Column(String(50), nullable=False, default="pending")  # pending, registered, failed, updating
+    ApprovalStatusName = Column(String(100), nullable=True)  # 쿠팡 판매/승인상태 (승인완료, 심사중, 승인대기중 등)
     MarketplaceProductId = Column(String(200), nullable=True)  # 마켓플레이스에서 반환한 상품 ID
     RegisteredAt = Column(DateTime, nullable=True)  # 등록 완료 일시
     ErrorMessage = Column(Text, nullable=True)  # 에러 메시지
     UploadOptions = Column(Text, nullable=True)  # 업로드 옵션 (JSON 형식)
+    ApiRequestMessage = Column(Text, nullable=True)  # 쿠팡 API 요청 메시지 (JSON 형식)
+    ApiResponseMessage = Column(Text, nullable=True)  # 쿠팡 API 응답 메시지 (JSON 형식)
+    SalePrice = Column(DECIMAL(18, 2), nullable=True)  # 판매가 캐시 (동기화로 ApiRequestMessage 비워져도 유지)
     CreatedAt = Column(DateTime, default=datetime.now, nullable=False)
     UpdatedAt = Column(DateTime, default=datetime.now, onupdate=datetime.now)
     
     Product = relationship("CrawledProduct")
     MarketplaceSetting = relationship("UserMarketplaceSetting", back_populates="RegisteredProducts")
+
+
+class ProductSpam(Base):
+    """스팸 처리 등록 상품 (마켓 상품 자동등록 대상에서 제외)"""
+    __tablename__ = "AS_ProductSpam"
+    
+    Id = Column(Integer, primary_key=True, autoincrement=True)
+    ProductId = Column(Integer, ForeignKey("AS_Products.Id"), nullable=False)
+    CreatedAt = Column(DateTime, default=datetime.now, nullable=False)
+    
+    Product = relationship("CrawledProduct")
+
+
+class DomeggookCredential(Base):
+    """도매꾹 로그인 계정 (사용자별)"""
+    __tablename__ = "AS_DomeggookCredentials"
+    
+    Id = Column(Integer, primary_key=True, autoincrement=True)
+    UserId = Column(Integer, ForeignKey("AS_Users.Id"), nullable=False)
+    Username = Column(String(200), nullable=False)
+    PasswordEnc = Column(String(500), nullable=True)
+    IsActive = Column(Boolean, default=True, nullable=False)
+    CreatedAt = Column(DateTime, default=datetime.now, nullable=False)
+    UpdatedAt = Column(DateTime, default=datetime.now, onupdate=datetime.now, nullable=False)
+    
+    User = relationship("User", backref="DomeggookCredential")
+
+
+class DomeggookPurchaseJob(Base):
+    """도매꾹 구매 작업 (DOM 제어 기반)"""
+    __tablename__ = "AS_DomeggookPurchaseJobs"
+    
+    Id = Column(Integer, primary_key=True, autoincrement=True)
+    UserId = Column(Integer, ForeignKey("AS_Users.Id"), nullable=False)
+    RegisteredProductId = Column(Integer, ForeignKey("AS_RegisteredProducts.Id"), nullable=True)
+    ProductUrl = Column(String(1000), nullable=False)
+    OptionValue = Column(String(200), nullable=True)
+    Quantity = Column(Integer, nullable=False, default=1)
+    Status = Column(String(50), nullable=False, default="pending")
+    ErrorMessage = Column(Text, nullable=True)
+    StartedAt = Column(DateTime, nullable=True)
+    CompletedAt = Column(DateTime, nullable=True)
+    CreatedAt = Column(DateTime, default=datetime.now, nullable=False)
+    
+    User = relationship("User", backref="DomeggookPurchaseJobs")
+    RegisteredProduct = relationship("RegisteredProduct", backref="DomeggookPurchaseJobs")
+
 
 class SubscriptionPlan(Base):
     """요금제 정보"""
@@ -421,3 +473,13 @@ class Category(Base):
     CreatedAt = Column(DateTime, default=datetime.now, nullable=False)
     UpdatedAt = Column(DateTime, default=datetime.now, onupdate=datetime.now, nullable=False)
 
+class SupplierName(Base):
+    """공급사명 관리 (제목에서 제거할 공급사명 목록)"""
+    __tablename__ = "AS_SupplierNames"
+    
+    Id = Column(Integer, primary_key=True, autoincrement=True)
+    Name = Column(String(200), nullable=False, unique=True)
+    IsEnabled = Column(Boolean, default=True, nullable=False)
+    Description = Column(String(500), nullable=True)
+    CreatedAt = Column(DateTime, default=datetime.now, nullable=False)
+    UpdatedAt = Column(DateTime, default=datetime.now, onupdate=datetime.now, nullable=False)

@@ -19,9 +19,12 @@ export default function SchedulerAddModal({ isOpen, onClose, onSuccess, schedule
   const [productCategory, setProductCategory] = useState<string>('');
   const [jobContentType, setJobContentType] = useState<'best' | 'keyword'>('best');
   const [keyword, setKeyword] = useState<string>('');
+  const [keywordMode, setKeywordMode] = useState<'manual' | 'auto' | 'season'>('manual');
+  const [seasonPeriod, setSeasonPeriod] = useState<string>('');
   const [jobCycleUnit, setJobCycleUnit] = useState<string>('분');
   const [jobCycleValue, setJobCycleValue] = useState<string>('');
   const [jobQuantity, setJobQuantity] = useState<string>('');
+  const [useCategoryKeyword, setUseCategoryKeyword] = useState<boolean>(false);
   const [categories, setCategories] = useState<string[]>([]);
   const [loadingCategories, setLoadingCategories] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -30,12 +33,26 @@ export default function SchedulerAddModal({ isOpen, onClose, onSuccess, schedule
   const typeOptions = [
     { value: 'crawling', label: '크롤링' },
     { value: 'sync', label: '동기화' },
+    { value: 'auto_register', label: '상품자동등록' },
   ];
 
   // 사이트 옵션
   const siteOptions = [
     { value: 'domaekkuk', label: '도매꾹' },
+    { value: 'coupang', label: '쿠팡' },
   ];
+
+  // 시즌키워드 기본 기간: 현재월 기준 작년 다음달 (예: 2026-01 → 2025-02)
+  const getDefaultSeasonPeriod = (): string => {
+    const d = new Date();
+    let y = d.getFullYear() - 1;
+    let m = d.getMonth() + 2;
+    if (m > 12) {
+      y += 1;
+      m = 1;
+    }
+    return `${y}-${String(m).padStart(2, '0')}`;
+  };
 
   // 작업주기 단위 옵션
   const cycleUnitOptions = [
@@ -85,7 +102,7 @@ export default function SchedulerAddModal({ isOpen, onClose, onSuccess, schedule
         
         // 작업내용 파싱
         if (scheduler.job_content) {
-          if (scheduler.job_content === '베스트100' || scheduler.job_content === '동기화') {
+          if (scheduler.job_content === '베스트100' || scheduler.job_content === '동기화' || scheduler.job_content === '상품자동등록') {
             setJobContentType('best');
             setKeyword('');
           } else if (scheduler.job_content.startsWith('키워드검색: ')) {
@@ -107,6 +124,26 @@ export default function SchedulerAddModal({ isOpen, onClose, onSuccess, schedule
         }
         
         setJobQuantity(scheduler.job_quantity?.toString() || '');
+        const params = typeof scheduler.parameters === 'string'
+          ? (() => { try { return JSON.parse(scheduler.parameters); } catch { return {}; } })()
+          : (scheduler.parameters || {});
+        setUseCategoryKeyword(!!params.use_category_keyword);
+        if (params.keyword_mode === 'season') {
+          setKeywordMode('season');
+          setSeasonPeriod(params.season_period || getDefaultSeasonPeriod());
+        } else if (params.keyword_mode === 'auto' || params.use_category_keyword) {
+          setKeywordMode('auto');
+        } else {
+          setKeywordMode('manual');
+          if (params.keyword) {
+            setKeyword(params.keyword);
+          } else if (scheduler.job_content && scheduler.job_content.startsWith('키워드검색: ')) {
+            const extracted = scheduler.job_content.replace('키워드검색: ', '').trim();
+            if (extracted && extracted !== '자동키워드' && !extracted.startsWith('시즌키워드')) {
+              setKeyword(extracted);
+            }
+          }
+        }
       }
     } catch (error) {
       console.error('스케줄러 데이터 로드 실패:', error);
@@ -116,13 +153,15 @@ export default function SchedulerAddModal({ isOpen, onClose, onSuccess, schedule
     }
   };
 
-  // 작업구분이 동기화로 변경될 때 관련 필드 초기화
+  // 작업구분 변경 시 사이트/관련 필드 초기화
   useEffect(() => {
-    if (type === 'sync') {
+    if (type === 'sync' || type === 'auto_register') {
       setProductCategory('');
       setJobContentType('best');
       setKeyword('');
+      if (type === 'auto_register') setSite('coupang');
     }
+    if (type === 'crawling' || type === 'sync') setSite('domaekkuk');
   }, [type]);
 
   // 모달 닫을 때 초기화 (편집 모드가 아닐 때만)
@@ -136,6 +175,9 @@ export default function SchedulerAddModal({ isOpen, onClose, onSuccess, schedule
       setJobCycleUnit('분');
       setJobCycleValue('');
       setJobQuantity('');
+      setUseCategoryKeyword(false);
+      setKeywordMode('manual');
+      setSeasonPeriod('');
     }
   }, [isOpen, schedulerId]);
 
@@ -151,20 +193,28 @@ export default function SchedulerAddModal({ isOpen, onClose, onSuccess, schedule
       return;
     }
 
-    // 동기화가 아닐 때만 상품카테고리 검사
-    if (type !== 'sync' && !productCategory) {
+    // 동기화/상품자동등록이 아닐 때만 상품카테고리 검사
+    if (type !== 'sync' && type !== 'auto_register' && !productCategory) {
       alert('상품카테고리를 선택해주세요.');
       return;
     }
 
-    // 동기화가 아닐 때만 작업내용 검사
-    if (type !== 'sync' && jobContentType === 'keyword' && !keyword.trim()) {
+    // 키워드검색 시: 직접입력이면 키워드 필수
+    if (type !== 'sync' && type !== 'auto_register' && jobContentType === 'keyword' && keywordMode === 'manual' && !keyword.trim()) {
       alert('키워드를 입력해주세요.');
       return;
     }
+    // 시즌키워드 시 기간 필수 (YYYY-MM)
+    if (type !== 'sync' && type !== 'auto_register' && jobContentType === 'keyword' && keywordMode === 'season') {
+      const period = seasonPeriod.trim() || getDefaultSeasonPeriod();
+      if (!/^\d{4}-\d{2}$/.test(period)) {
+        alert('시즌키워드 기간을 YYYY-MM 형식으로 입력해주세요. (예: 2025-03)');
+        return;
+      }
+    }
 
-    // 크롤링 또는 동기화일 때 작업수량 검사
-    if ((type === 'crawling' || type === 'sync') && (!jobQuantity || isNaN(Number(jobQuantity)) || Number(jobQuantity) <= 0)) {
+    // 크롤링, 동기화, 상품자동등록일 때 작업수량 검사
+    if ((type === 'crawling' || type === 'sync' || type === 'auto_register') && (!jobQuantity || isNaN(Number(jobQuantity)) || Number(jobQuantity) <= 0)) {
       alert('작업수량을 올바르게 입력해주세요.');
       return;
     }
@@ -179,22 +229,39 @@ export default function SchedulerAddModal({ isOpen, onClose, onSuccess, schedule
 
       const schedulerData: any = {
         type,
-        site,
+        site: type === 'auto_register' ? 'coupang' : (type === 'crawling' || type === 'sync' ? 'domaekkuk' : site),
         job_cycle: jobCycle,
         status: 'Active',
       };
 
-      // 동기화가 아닐 때만 카테고리와 작업내용 추가
-      if (type !== 'sync') {
+      // 상품자동등록: 작업내용/카테고리 고정
+      if (type === 'auto_register') {
+        schedulerData.category = '-';
+        schedulerData.job_content = '상품자동등록';
+      } else if (type !== 'sync') {
         schedulerData.category = productCategory;
-        const jobContent = jobContentType === 'best' 
-          ? '베스트100' 
-          : `키워드검색: ${keyword}`;
-        schedulerData.job_content = jobContent;
+        const jobContentLabel = jobContentType === 'best'
+          ? '베스트100'
+          : keywordMode === 'manual'
+            ? keyword.trim()
+            : keywordMode === 'auto'
+              ? '자동키워드'
+              : `시즌키워드 ${(seasonPeriod.trim() || getDefaultSeasonPeriod())}`;
+        schedulerData.job_content = jobContentType === 'best' ? '베스트100' : `키워드검색: ${jobContentLabel}`;
+        if (jobContentType === 'keyword') {
+          const period = seasonPeriod.trim() || getDefaultSeasonPeriod();
+          if (keywordMode === 'manual') {
+            schedulerData.parameters = { keyword_mode: 'manual', keyword: keyword.trim() };
+          } else if (keywordMode === 'auto') {
+            schedulerData.parameters = { keyword_mode: 'auto', use_category_keyword: true };
+          } else {
+            schedulerData.parameters = { keyword_mode: 'season', season_period: period };
+          }
+        }
       }
 
-      // 크롤링 또는 동기화일 때 작업수량 추가
-      if ((type === 'crawling' || type === 'sync') && jobQuantity) {
+      // 크롤링, 동기화, 상품자동등록일 때 작업수량 추가 (상품자동등록은 1회 pending 추가 수)
+      if ((type === 'crawling' || type === 'sync' || type === 'auto_register') && jobQuantity) {
         schedulerData.job_quantity = Number(jobQuantity);
       }
 
@@ -249,25 +316,31 @@ export default function SchedulerAddModal({ isOpen, onClose, onSuccess, schedule
                 </select>
               </div>
 
-          {/* 사이트 선택 */}
+          {/* 사이트 선택 (크롤링/동기화=도매꾹만, 상품자동등록=쿠팡만) */}
           <div className="scheduler-form-row">
             <label className="scheduler-form-label">사이트</label>
-            <select
-              className="scheduler-form-select"
-              value={site}
-              onChange={(e) => setSite(e.target.value)}
-            >
-              <option value="">선택하세요</option>
-              {siteOptions.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
+            {type === 'auto_register' ? (
+              <span className="scheduler-form-static">쿠팡 (상품자동등록 대상사이트는 현재 쿠팡만 지원)</span>
+            ) : type === 'crawling' || type === 'sync' ? (
+              <span className="scheduler-form-static">도매꾹 (크롤링/동기화는 현재 도매꾹만 지원)</span>
+            ) : (
+              <select
+                className="scheduler-form-select"
+                value={site}
+                onChange={(e) => setSite(e.target.value)}
+              >
+                <option value="">선택하세요</option>
+                {siteOptions.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            )}
           </div>
 
-          {/* 상품카테고리 선택 (동기화가 아닐 때만 표시) */}
-          {type !== 'sync' && (
+          {/* 상품카테고리 선택 (동기화/상품자동등록이 아닐 때만 표시) */}
+          {type !== 'sync' && type !== 'auto_register' && (
             <div className="scheduler-form-row">
               <label className="scheduler-form-label">상품카테고리</label>
               <select
@@ -287,8 +360,8 @@ export default function SchedulerAddModal({ isOpen, onClose, onSuccess, schedule
             </div>
           )}
 
-          {/* 작업내용 (도매꾹 선택시에만 표시, 동기화가 아닐 때만) */}
-          {site === 'domaekkuk' && type !== 'sync' && (
+          {/* 작업내용 (크롤링 시 도매꾹만 → 항상 표시, 동기화가 아닐 때만) */}
+          {(type === 'crawling' || (site === 'domaekkuk' && type !== 'sync')) && (
             <>
               <div className="scheduler-form-row">
                 <label className="scheduler-form-label">작업내용</label>
@@ -316,25 +389,88 @@ export default function SchedulerAddModal({ isOpen, onClose, onSuccess, schedule
                 </div>
               </div>
 
-              {/* 키워드 입력 (키워드검색 선택 시 활성화) */}
+              {/* 키워드검색: 직접입력 / 자동키워드 / 시즌키워드 */}
               {jobContentType === 'keyword' && (
-                <div className="scheduler-form-row">
-                  <label className="scheduler-form-label">키워드</label>
-                  <input
-                    type="text"
-                    className="scheduler-form-input"
-                    value={keyword}
-                    onChange={(e) => setKeyword(e.target.value)}
-                    placeholder="검색할 키워드를 입력하세요"
-                  />
-                </div>
+                <>
+                  <div className="scheduler-form-row">
+                    <label className="scheduler-form-label">키워드 선택</label>
+                    <div className="scheduler-job-content-group">
+                      <label className="scheduler-radio-label">
+                        <input
+                          type="radio"
+                          name="keywordMode"
+                          value="manual"
+                          checked={keywordMode === 'manual'}
+                          onChange={() => setKeywordMode('manual')}
+                        />
+                        <span>직접입력</span>
+                      </label>
+                      <label className="scheduler-radio-label">
+                        <input
+                          type="radio"
+                          name="keywordMode"
+                          value="auto"
+                          checked={keywordMode === 'auto'}
+                          onChange={() => setKeywordMode('auto')}
+                        />
+                        <span>자동키워드</span>
+                      </label>
+                      <label className="scheduler-radio-label">
+                        <input
+                          type="radio"
+                          name="keywordMode"
+                          value="season"
+                          checked={keywordMode === 'season'}
+                          onChange={() => setKeywordMode('season')}
+                        />
+                        <span>시즌키워드</span>
+                      </label>
+                    </div>
+                  </div>
+                  {keywordMode === 'manual' && (
+                    <div className="scheduler-form-row">
+                      <label className="scheduler-form-label">키워드</label>
+                      <input
+                        type="text"
+                        className="scheduler-form-input"
+                        value={keyword}
+                        onChange={(e) => setKeyword(e.target.value)}
+                        placeholder="검색할 키워드를 입력하세요"
+                      />
+                    </div>
+                  )}
+                  {keywordMode === 'auto' && (
+                    <div className="scheduler-form-row">
+                      <label className="scheduler-form-label">설명</label>
+                      <span className="scheduler-form-static">쇼핑키워드 임의선정 (실행 시 랜덤 선택)</span>
+                    </div>
+                  )}
+                  {keywordMode === 'season' && (
+                    <>
+                      <div className="scheduler-form-row">
+                        <label className="scheduler-form-label">기간</label>
+                        <input
+                          type="text"
+                          className="scheduler-form-input"
+                          value={seasonPeriod}
+                          onChange={(e) => setSeasonPeriod(e.target.value)}
+                          placeholder={`예: ${getDefaultSeasonPeriod()} (현재월 기준 작년 다음달)`}
+                        />
+                      </div>
+                      <div className="scheduler-form-row">
+                        <label className="scheduler-form-label">설명</label>
+                        <span className="scheduler-form-static">네이버 데이터랩 쇼핑인사이트 · 분야 랜덤, 인기검색어 TOP20 중 랜덤</span>
+                      </div>
+                    </>
+                  )}
+                </>
               )}
 
             </>
           )}
 
-          {/* 작업수량 (크롤링 또는 동기화 선택 시 표시) */}
-          {(type === 'crawling' || type === 'sync') && (
+          {/* 작업수량 (크롤링/동기화/상품자동등록 선택 시 표시) */}
+          {(type === 'crawling' || type === 'sync' || type === 'auto_register') && (
             <div className="scheduler-form-row">
               <label className="scheduler-form-label">작업수량</label>
               <input

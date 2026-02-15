@@ -90,8 +90,7 @@ export default function SellerDashboard() {
 
   if (loading) {
     return (
-      <PageLayout>
-        <PageHeader />
+      <PageLayout header={<PageHeader />}>
         <div className="seller-dashboard-loading">
           <div className="loading-spinner"></div>
           <p>데이터를 불러오는 중...</p>
@@ -102,16 +101,13 @@ export default function SellerDashboard() {
 
   if (error) {
     return (
-      <PageLayout error={error}>
-        <PageHeader />
-      </PageLayout>
+      <PageLayout error={error} header={<PageHeader />} />
     );
   }
 
   if (!dashboardData) {
     return (
-      <PageLayout>
-        <PageHeader />
+      <PageLayout header={<PageHeader />}>
         <div className="seller-dashboard-empty">
           <p>활성화된 마켓플레이스가 없습니다.</p>
         </div>
@@ -177,24 +173,27 @@ export default function SellerDashboard() {
   const isOverLimit = safeKpiSummary.managed_products_count > safeKpiSummary.max_products;
 
   return (
-    <PageLayout>
-      <PageHeader 
-        rightContent={
-          safeAvailableMarketplaces.length > 0 && (
-            <select
-              className="marketplace-selector"
-              value={selectedMarketplaceId || ''}
-              onChange={(e) => setSelectedMarketplaceId(Number(e.target.value))}
-            >
-              {safeAvailableMarketplaces.map((mp) => (
-                <option key={mp.id} value={mp.id}>
-                  {mp.name}
-                </option>
-              ))}
-            </select>
-          )
-        }
-      />
+    <PageLayout
+      header={
+        <PageHeader
+          rightContent={
+            safeAvailableMarketplaces.length > 0 && (
+              <select
+                className="marketplace-selector"
+                value={selectedMarketplaceId || ''}
+                onChange={(e) => setSelectedMarketplaceId(Number(e.target.value))}
+              >
+                {safeAvailableMarketplaces.map((mp) => (
+                  <option key={mp.id} value={mp.id}>
+                    {mp.name}
+                  </option>
+                ))}
+              </select>
+            )
+          }
+        />
+      }
+    >
       <div className="seller-dashboard">
         {/* 1. 핵심 요약 영역 (KPI) */}
         <div className="kpi-section">

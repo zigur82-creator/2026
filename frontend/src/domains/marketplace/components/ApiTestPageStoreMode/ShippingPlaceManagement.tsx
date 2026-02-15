@@ -2,9 +2,8 @@
  * 출고지/반품지 공통 관리 컴포넌트
  */
 import React, { useState, useEffect, useRef } from 'react';
-import { Button, Space, Modal, message, Tag, Descriptions, Empty, Tooltip } from 'antd';
+import { Button, Space, Modal, message, Tag, Descriptions, Empty, Tooltip, Typography, Flex } from 'antd';
 import { PlusOutlined, EditOutlined, EyeOutlined, QuestionCircleOutlined } from '@ant-design/icons';
-import { Typography, Flex } from 'antd';
 import { PageLayout, TableActionBar, TableWrapper } from '../../../../shared/components/layout';
 import DataTable from '../../../../shared/components/base/DataTable';
 import ApiDetailModal from '../ApiDetailModal';
@@ -385,7 +384,6 @@ const ShippingPlaceManagement: React.FC<ShippingPlaceManagementProps> = ({
                      if (onEditClick) {
                        onEditClick(record);
                      } else {
-                       console.log('수정 버튼 클릭됨', record);
                      }
                    }}
                  >
@@ -412,8 +410,8 @@ const ShippingPlaceManagement: React.FC<ShippingPlaceManagementProps> = ({
     <PageLayout className="api-test-outbound-layout">
       <TableActionBar>
         <Flex justify="space-between" align="center" style={{ width: '100%' }}>
-          <Space>
-            <Text>{breadcrumb || `${selectedStore?.marketplace_name || ''} > ${typeLabel}`}</Text>
+          <Space align="center" size="small">
+            <Typography.Text>{breadcrumb || `${selectedStore?.marketplace_name || ''} > ${typeLabel}`}</Typography.Text>
             <Tooltip
               title={
                 isOutbound
@@ -436,7 +434,6 @@ const ShippingPlaceManagement: React.FC<ShippingPlaceManagementProps> = ({
                 onAddClick();
               } else {
                 setPlaceAddressFields(DEFAULT_PLACE_ADDRESS_FIELDS);
-                console.log(`${typeLabel} 추가 버튼 클릭됨`);
               }
             }}
           >

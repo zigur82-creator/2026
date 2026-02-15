@@ -72,7 +72,11 @@ export interface DataTableProps<T> {
     onClick?: () => void;
     onDoubleClick?: () => void;
     className?: string;
+    style?: React.CSSProperties;
   };
+  
+  // 스트라이프 행 (짝수 행 배경색)
+  striped?: boolean;
 }
 
 export default function DataTable<T extends Record<string, any>>({
@@ -92,6 +96,7 @@ export default function DataTable<T extends Record<string, any>>({
   denseRow = false,
   stickyHeader = true, // 헤더 고정 기본값: true
   onRow,
+  striped = false,
 }: DataTableProps<T>) {
   const [hoveredRowIndex, setHoveredRowIndex] = useState<number | null>(null);
 
@@ -286,10 +291,14 @@ export default function DataTable<T extends Record<string, any>>({
                 const isExpanded = rowClassName.includes('expanded-row');
                 const getRowBackgroundColor = () => {
                   // 마우스 오버 시에는 hover 배경색 우선 적용
-                  if (hoveredRowIndex === index) return '#f5f5f5';
+                  if (hoveredRowIndex === index) {
+                    return '#e9eaef';
+                  }
                   // 확장된 행이면 배경색 적용
                   if (isExpanded) return '#f5f5f5';
                   if (rowProps.className?.includes('selected')) return '#F0F4FE';
+                  // 스트라이프: 짝수 행(0-based index 홀수) 배경색
+                  if (striped && index % 2 === 1) return '#fafafa';
                   return '#ffffff';
                 };
 

@@ -8,7 +8,12 @@ import type { Scheduler } from '../api/scheduler';
 import DataTable from '../../../shared/components/base/DataTable';
 import type { Column } from '../../../shared/components/base/DataTable';
 import SchedulerAddModal from './SchedulerAddModal';
-import { PageLayout, PageHeader, TableActionBar, TableWrapper, ScrollToTopButton } from '../../../shared/components/layout';
+import {
+  SearchTablePageLayout,
+  TableActionBar,
+  TableSearch,
+  ScrollToTopButton,
+} from '../../../shared/components/layout';
 import './SchedulerList.css';
 
 export default function SchedulerList() {
@@ -26,13 +31,28 @@ export default function SchedulerList() {
   const [editingSchedulerId, setEditingSchedulerId] = useState<number | undefined>(undefined);
   const [executingIds, setExecutingIds] = useState<Set<number>>(new Set());
   const [updatingStatusIds, setUpdatingStatusIds] = useState<Set<number>>(new Set());
-  // 스크롤 투 탑을 위한 ref
+  const [completionPopup, setCompletionPopup] = useState<{ title: string; message: string } | null>(null);
+  const pollIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const pollTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const tableWrapperRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     loadSchedulers();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [page, search, sortBy, sortOrder]);
+
+  useEffect(() => {
+    return () => {
+      if (pollIntervalRef.current) {
+        clearInterval(pollIntervalRef.current);
+        pollIntervalRef.current = null;
+      }
+      if (pollTimeoutRef.current) {
+        clearTimeout(pollTimeoutRef.current);
+        pollTimeoutRef.current = null;
+      }
+    };
+  }, []);
 
   // 최상단으로 스크롤
   const scrollToTop = useCallback(() => {
@@ -124,6 +144,8 @@ export default function SchedulerList() {
     const typeMap: Record<string, string> = {
       'crawling': '크롤링',
       'sync': '동기화',
+      'auto_register': '상품자동등록',
+      '상품자동등록': '상품자동등록',
     };
     return typeMap[type] || type;
   };
@@ -159,23 +181,72 @@ export default function SchedulerList() {
   };
 
   const handleExecute = async (schedulerId: number) => {
-    // 이미 실행 중이면 무시
-    if (executingIds.has(schedulerId)) {
-      return;
-    }
+    if (executingIds.has(schedulerId)) return;
+
+    const requestTime = Date.now() - 2000;
 
     try {
       setExecutingIds(prev => new Set(prev).add(schedulerId));
       await schedulerApi.executeScheduler(schedulerId);
-      loadSchedulers(); // 목록 새로고침
+      loadSchedulers();
+
+      const POLL_MS = 5000;
+      const MAX_POLL_MS = 15 * 60 * 1000;
+      const startedAt = Date.now();
+
+      pollIntervalRef.current = window.setInterval(async () => {
+        if (Date.now() - startedAt > MAX_POLL_MS) {
+          if (pollIntervalRef.current) clearInterval(pollIntervalRef.current);
+          pollIntervalRef.current = null;
+          return;
+        }
+        try {
+          const res = await schedulerApi.getScheduler(schedulerId);
+          const lastExec = res.data?.last_executed_at
+            ? new Date(res.data.last_executed_at).getTime()
+            : 0;
+          if (lastExec >= requestTime && pollIntervalRef.current) {
+            clearInterval(pollIntervalRef.current);
+            pollIntervalRef.current = null;
+            if (pollTimeoutRef.current) {
+              clearTimeout(pollTimeoutRef.current);
+              pollTimeoutRef.current = null;
+            }
+            setExecutingIds(prev => {
+              const next = new Set(prev);
+              next.delete(schedulerId);
+              return next;
+            });
+            loadSchedulers();
+            setCompletionPopup({
+              title: '스케줄 실행 완료',
+              message: '스케줄 실행이 완료되었습니다.',
+            });
+          }
+        } catch {
+          // 폴링 중 오류는 무시
+        }
+      }, POLL_MS);
+
+      const timeoutId = window.setTimeout(() => {
+        if (pollIntervalRef.current) {
+          clearInterval(pollIntervalRef.current);
+          pollIntervalRef.current = null;
+        }
+        setExecutingIds(prev => {
+          const next = new Set(prev);
+          next.delete(schedulerId);
+          return next;
+        });
+      }, MAX_POLL_MS);
+      pollTimeoutRef.current = timeoutId;
     } catch (err: any) {
       const errorMessage = err.response?.data?.detail || err.message || '작업 실행에 실패했습니다.';
       alert(`작업 실행 실패: ${errorMessage}`);
-    } finally {
       setExecutingIds(prev => {
-        const newSet = new Set(prev);
-        newSet.delete(schedulerId);
-        return newSet;
+        const next = new Set(prev);
+        next.delete(schedulerId);
+        return next;
       });
     }
   };
@@ -294,6 +365,14 @@ export default function SchedulerList() {
       render: (value) => formatDate(value),
     },
     {
+      key: 'next_run_at',
+      title: '다음실행',
+      dataIndex: 'next_run_at',
+      width: 180,
+      align: 'center',
+      render: (value) => formatDate(value),
+    },
+    {
       key: 'status',
       title: '상태',
       dataIndex: 'status',
@@ -338,14 +417,16 @@ export default function SchedulerList() {
             }}
             className="execute-button"
             disabled={isExecuting}
-            title="실행"
+            title={isExecuting ? '실행 중' : '실행'}
             style={{
-              opacity: isExecuting ? 0.6 : 1,
-              cursor: isExecuting ? 'not-allowed' : 'pointer',
+              opacity: isExecuting ? 0.8 : 1,
+              cursor: isExecuting ? 'wait' : 'pointer',
             }}
           >
             {isExecuting ? (
-              '실행중...'
+              <svg className="execute-button-spinner" width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <circle cx="8" cy="8" r="6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeDasharray="24 12" />
+              </svg>
             ) : (
               <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
                 <path d="M4 3L13 8L4 13V3Z" fill="currentColor"/>
@@ -435,110 +516,70 @@ export default function SchedulerList() {
   ];
 
   return (
-    <PageLayout error={error}>
-      <PageHeader />
-      
-      <TableActionBar>
-        {/* 검색 */}
-        <div className="table-search-wrapper">
-          <input
-            type="text"
-            placeholder="검색어 입력"
+    <SearchTablePageLayout
+      error={error}
+      tableWrapperRef={tableWrapperRef}
+      tableActionBar={
+        <TableActionBar>
+          <TableSearch
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            onKeyPress={(e) => {
-              if (e.key === 'Enter') {
-                e.preventDefault();
-                handleSearch(search);
-              }
-            }}
-            className="table-search-input"
+            onChange={setSearch}
+            onSearch={handleSearch}
+            placeholder="검색어 입력"
           />
-          {search && (
-            <button
-              type="button"
-              onClick={() => {
-                setSearch('');
-                handleSearch('');
-              }}
-              className="table-search-clear"
-              aria-label="검색어 지우기"
-            >
-              ×
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={() => handleSearch(search)}
-            className="table-search-icon"
-            aria-label="검색"
-          >
-            <svg width="14" height="14" viewBox="0 0 14 14" fill="none" xmlns="http://www.w3.org/2000/svg">
-              <path
-                d="M6.41667 11.0833C8.994 11.0833 11.0833 8.994 11.0833 6.41667C11.0833 3.83934 8.994 1.75 6.41667 1.75C3.83934 1.75 1.75 3.83934 1.75 6.41667C1.75 8.994 3.83934 11.0833 6.41667 11.0833Z"
-                stroke="currentColor"
-                strokeWidth="1.16667"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-              <path
-                d="M12.25 12.25L9.71251 9.71252"
-                stroke="currentColor"
-                strokeWidth="1.16667"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
+          <button onClick={handleAddJob} className="scheduler-add-button">
+            작업추가
           </button>
-        </div>
-
-        {/* 작업추가 */}
-        <button onClick={handleAddJob} className="scheduler-add-button">
-          작업추가
-        </button>
-      </TableActionBar>
-
-      {/* 테이블 영역 */}
-      <TableWrapper ref={tableWrapperRef}>
-        <DataTable<Scheduler>
-          columns={columns}
-          dataSource={schedulers}
-          rowKey="id"
-          loading={loading}
-          denseRow={true}
-          pagination={{
-            current: page,
-            pageSize: 50,
-            total: totalCount,
-            onChange: handlePageChange,
-            showTotal: (total, [start, end]) => `Total: ${total.toLocaleString('ko-KR')} (${start}-${end})`,
-          }}
-          sort={{
-            field: getSortField(),
-            order: sortOrder,
-            onChange: handleSort,
-          }}
-        />
-      </TableWrapper>
-
-      {/* 작업 추가 모달 */}
-      <SchedulerAddModal
-        isOpen={isAddModalOpen}
-        onClose={() => setIsAddModalOpen(false)}
-        onSuccess={handleAddSuccess}
+        </TableActionBar>
+      }
+      extraContent={
+        <>
+          <SchedulerAddModal
+            isOpen={isAddModalOpen}
+            onClose={() => setIsAddModalOpen(false)}
+            onSuccess={handleAddSuccess}
+          />
+          <SchedulerAddModal
+            isOpen={!!editingSchedulerId}
+            onClose={handleEditClose}
+            onSuccess={handleEditSuccess}
+            schedulerId={editingSchedulerId}
+          />
+          {completionPopup && (
+            <div className="scheduler-completion-overlay" onClick={() => setCompletionPopup(null)}>
+              <div className="scheduler-completion-popup" onClick={(e) => e.stopPropagation()}>
+                <h3 className="scheduler-completion-title">{completionPopup.title}</h3>
+                <p className="scheduler-completion-message">{completionPopup.message}</p>
+                <button type="button" className="scheduler-completion-close" onClick={() => setCompletionPopup(null)}>
+                  확인
+                </button>
+              </div>
+            </div>
+          )}
+          <ScrollToTopButton onClick={scrollToTop} />
+        </>
+      }
+    >
+      <DataTable<Scheduler>
+        columns={columns}
+        dataSource={schedulers}
+        rowKey="id"
+        loading={loading}
+        denseRow={true}
+        pagination={{
+          current: page,
+          pageSize: 50,
+          total: totalCount,
+          onChange: handlePageChange,
+          showTotal: (total, [start, end]) => `Total: ${total.toLocaleString('ko-KR')} (${start}-${end})`,
+        }}
+        sort={{
+          field: getSortField(),
+          order: sortOrder,
+          onChange: handleSort,
+        }}
       />
-
-      {/* 작업 편집 모달 */}
-      <SchedulerAddModal
-        isOpen={!!editingSchedulerId}
-        onClose={handleEditClose}
-        onSuccess={handleEditSuccess}
-        schedulerId={editingSchedulerId}
-      />
-
-      {/* 최상단 이동 버튼 */}
-      <ScrollToTopButton onClick={scrollToTop} />
-    </PageLayout>
+    </SearchTablePageLayout>
   );
 }
 

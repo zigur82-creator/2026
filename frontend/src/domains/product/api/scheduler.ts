@@ -12,6 +12,7 @@ export interface Scheduler {
   job_quantity?: number; // 작업수량 (크롤링일 때)
   job_cycle: string; // 작업주기
   last_executed_at: string | null; // 최근실행
+  next_run_at: string | null; // 다음실행
   status?: string; // 상태
 }
 

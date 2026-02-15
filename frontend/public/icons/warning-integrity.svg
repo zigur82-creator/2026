@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
+  <!-- Rounded triangle -->
+  <path fill="#E94D58" stroke="#E94D58" stroke-width=".6" stroke-linejoin="round" d="M12 1.5L2.2 20.2c-.2.35.05.8.45.8h19.1c.4 0 .65-.45.45-.8L12 1.5z"/>
+  <!-- Exclamation mark: vertical bar -->
+  <path fill="#F1EDE4" d="M11 7h2v6h-2z"/>
+  <!-- Exclamation mark: dot -->
+  <circle cx="12" cy="17" r="1.2" fill="#F1EDE4"/>
+</svg>

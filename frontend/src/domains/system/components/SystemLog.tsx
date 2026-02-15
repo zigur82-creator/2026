@@ -272,11 +272,10 @@ export default function SystemLog() {
   ];
 
   return (
-    <PageLayout error={error}>
-      <PageHeader 
-        rightContent={<ConnectionStatus connected={sseConnected} />}
-      />
-      
+    <PageLayout
+      error={error}
+      header={<PageHeader rightContent={<ConnectionStatus connected={sseConnected} />} />}
+    >
       <TableActionBar>
         {/* 레벨 필터 */}
         <div className="history-level-filter-group" style={{ marginRight: 'auto' }}>

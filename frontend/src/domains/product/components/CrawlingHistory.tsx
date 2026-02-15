@@ -10,7 +10,12 @@ import type { Scheduler } from '../api/scheduler';
 import { DataTable, TableSelect, ConnectionStatus } from '../../../shared/components/base';
 import type { Column, TableSelectOption } from '../../../shared/components/base';
 import { apiClient } from '../../../shared/api/client';
-import { PageLayout, PageHeader, TableActionBar, TableWrapper, ScrollToTopButton } from '../../../shared/components/layout';
+import {
+  SearchTablePageLayout,
+  TableActionBar,
+  TableSearch,
+  ScrollToTopButton,
+} from '../../../shared/components/layout';
 import './CrawlingHistory.css';
 
 export default function CrawlingHistory() {
@@ -500,13 +505,7 @@ export default function CrawlingHistory() {
     },
   ];
 
-  return (
-    <PageLayout error={error}>
-      <PageHeader 
-        rightContent={<ConnectionStatus connected={sseConnected} />}
-      />
-
-      {/* 대시보드 */}
+  const statsDashboard = (
       <div style={{
         margin: '16px',
         padding: '16px',
@@ -634,108 +633,64 @@ export default function CrawlingHistory() {
           <div style={{ textAlign: 'center', padding: '20px', color: '#999' }}>통계 데이터가 없습니다.</div>
         )}
       </div>
-      
-      <TableActionBar>
-        {/* 스케줄러 ID 필터 */}
-        <TableSelect
-          value={schedulerIdFilter?.toString() || ''}
-          onChange={(value) => {
-            const newParams = new URLSearchParams(searchParams);
-            if (value) {
-              newParams.set('scheduler_id', value);
-            } else {
-              newParams.delete('scheduler_id');
-            }
-            setSearchParams(newParams);
-            setPage(1);
-          }}
-          options={schedulers.map((scheduler): TableSelectOption => ({
-            value: scheduler.id,
-            label: `#${scheduler.id} - ${scheduler.category || scheduler.type || '스케줄러'}${scheduler.job_content ? ` (${scheduler.job_content})` : ''}`
-          }))}
-          placeholder="전체"
-          disabled={schedulersLoading}
-        />
-        
-        {/* 검색 */}
-        <div className="table-search-wrapper">
-          <input
-            type="text"
-            placeholder="검색어 입력"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            onKeyPress={(e) => {
-              if (e.key === 'Enter') {
-                e.preventDefault();
-                handleSearch(search);
+  );
+
+  return (
+    <SearchTablePageLayout
+      error={error}
+      headerRightContent={<ConnectionStatus connected={sseConnected} />}
+      customTopContent={statsDashboard}
+      tableActionBar={
+        <TableActionBar>
+          <TableSelect
+            value={schedulerIdFilter?.toString() || ''}
+            onChange={(value) => {
+              const newParams = new URLSearchParams(searchParams);
+              if (value) {
+                newParams.set('scheduler_id', value);
+              } else {
+                newParams.delete('scheduler_id');
               }
+              setSearchParams(newParams);
+              setPage(1);
             }}
-            className="table-search-input"
+            options={schedulers.map((scheduler): TableSelectOption => ({
+              value: scheduler.id,
+              label: `#${scheduler.id} - ${scheduler.category || scheduler.type || '스케줄러'}${scheduler.job_content ? ` (${scheduler.job_content})` : ''}`,
+            }))}
+            placeholder="전체"
+            disabled={schedulersLoading}
           />
-          {search && (
-            <button
-              type="button"
-              onClick={() => {
-                setSearch('');
-                handleSearch('');
-              }}
-              className="table-search-clear"
-              aria-label="검색어 지우기"
-            >
-              ×
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={() => handleSearch(search)}
-            className="table-search-icon"
-            aria-label="검색"
-          >
-            <svg width="14" height="14" viewBox="0 0 14 14" fill="none" xmlns="http://www.w3.org/2000/svg">
-              <path
-                d="M6.41667 11.0833C8.994 11.0833 11.0833 8.994 11.0833 6.41667C11.0833 3.83934 8.994 1.75 6.41667 1.75C3.83934 1.75 1.75 3.83934 1.75 6.41667C1.75 8.994 3.83934 11.0833 6.41667 11.0833Z"
-                stroke="currentColor"
-                strokeWidth="1.16667"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-              <path
-                d="M12.25 12.25L9.71251 9.71252"
-                stroke="currentColor"
-                strokeWidth="1.16667"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
-          </button>
-        </div>
-      </TableActionBar>
-
-      {/* 테이블 영역 */}
-      <TableWrapper ref={tableWrapperRef}>
-        <DataTable<CrawlingHistoryJob>
-          columns={crawlingColumns}
-          dataSource={crawlingJobs}
-          rowKey="id"
-          loading={loading}
-          denseRow={true}
-          pagination={{
-            current: page,
-            pageSize: 50,
-            total: totalCount,
-            onChange: handlePageChange,
-            showTotal: (total, [start, end]) => `Total: ${total.toLocaleString('ko-KR')} (${start}-${end})`,
-          }}
-          sort={{
-            field: getSortField(),
-            order: sortOrder,
-            onChange: handleSort,
-          }}
-        />
-      </TableWrapper>
-
-      {/* 최상단 이동 버튼 */}
-      <ScrollToTopButton onClick={scrollToTop} />
-    </PageLayout>
+          <TableSearch
+            value={search}
+            onChange={setSearch}
+            onSearch={handleSearch}
+            placeholder="검색어 입력"
+          />
+        </TableActionBar>
+      }
+      tableWrapperRef={tableWrapperRef}
+      extraContent={<ScrollToTopButton onClick={scrollToTop} />}
+    >
+      <DataTable<CrawlingHistoryJob>
+        columns={crawlingColumns}
+        dataSource={crawlingJobs}
+        rowKey="id"
+        loading={loading}
+        denseRow={true}
+        pagination={{
+          current: page,
+          pageSize: 50,
+          total: totalCount,
+          onChange: handlePageChange,
+          showTotal: (total, [start, end]) => `Total: ${total.toLocaleString('ko-KR')} (${start}-${end})`,
+        }}
+        sort={{
+          field: getSortField(),
+          order: sortOrder,
+          onChange: handleSort,
+        }}
+      />
+    </SearchTablePageLayout>
   );
 }

@@ -8,10 +8,35 @@ from pydantic import BaseModel
 from typing import Optional, Dict, List
 import os
 import sys
+from pathlib import Path
 import httpx
 import json
 import time
 from datetime import datetime
+
+# 공통 라이브러리 경로 추가
+shared_path = Path(__file__).parent.parent.parent / "shared"
+if str(shared_path) not in sys.path:
+    sys.path.insert(0, str(shared_path))
+
+# 공통 라이브러리 사용
+try:
+    from common import config, setup_logger, LoggingMiddleware
+    USE_SHARED_LIB = True
+except ImportError:
+    import logging
+    USE_SHARED_LIB = False
+    logging.basicConfig(
+        level=logging.INFO,
+        format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
+        datefmt='%Y-%m-%d %H:%M:%S'
+    )
+
+# 로거 설정
+if USE_SHARED_LIB:
+    logger = setup_logger(__name__, level=config.LOG_LEVEL)
+else:
+    logger = logging.getLogger(__name__)
 
 # 크롤링 로직 임포트
 # 기존 Crawling/main.py의 함수들을 직접 사용
@@ -67,6 +92,7 @@ app = FastAPI(
     version="1.0.0"
 )
 
+# CORS 설정
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -75,9 +101,17 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+# 로깅 미들웨어 추가 (공통 라이브러리 사용 가능한 경우)
+if USE_SHARED_LIB:
+    app.add_middleware(LoggingMiddleware)
+
 # Product Service URL (크롤링 결과 저장용)
 # 통합 실행 시 "internal"이면 localhost:8000 사용
-product_service_url_env = os.getenv("PRODUCT_SERVICE_URL", "http://localhost:8001")
+if USE_SHARED_LIB:
+    product_service_url_env = config.PRODUCT_SERVICE_URL
+else:
+    product_service_url_env = os.getenv("PRODUCT_SERVICE_URL", "http://localhost:8001")
+
 if product_service_url_env == "internal":
     PRODUCT_SERVICE_URL = "http://localhost:8000"
 else:
@@ -131,6 +165,15 @@ class CrawlDomeggookRequest(BaseModel):
     tasktype: Optional[str] = None  # AS_Schedulers.Type 값
     job_quantity: Optional[int] = None  # 작업 수량 (스케줄러의 JobQuantity 값)
     skip_job_creation: bool = False  # CrawlingJob 생성 건너뛰기 (동기화 작업용)
+
+
+class DomeggookPurchaseRequest(BaseModel):
+    username: str
+    password: str
+    product_url: str
+    option_value: Optional[str] = None
+    quantity: int = 1
+    headless: bool = True
 
 @app.post("/api/crawl/domeggook")
 async def crawl_domeggook(request: CrawlDomeggookRequest):
@@ -339,6 +382,8 @@ async def crawl_domeggook(request: CrawlDomeggookRequest):
                         detail_data = crawl_product_detail(task['url'], headers, session=session)
                         session.close()
                         if detail_data:
+                            if detail_data.get('purchase_quantity', 1) > 1:
+                                return None  # 최소구매수량 1개인 상품만 수집
                             keyword = detail_data.get('keyword') or task.get('keyword')
                             print(f"[크롤링 서비스] process_product_task (best): keyword={keyword}, detail_data.keyword={detail_data.get('keyword')}, task.keyword={task.get('keyword')}")
                             return {
@@ -346,7 +391,7 @@ async def crawl_domeggook(request: CrawlDomeggookRequest):
                                 "product_name": detail_data.get('product_name') or task['name'],
                                 "keyword": keyword,  # 추출된 키워드 (JSON 형식)
                                 "price": detail_data.get('price') or task['price'],
-                                "purchase_quantity": detail_data.get('purchase_quantity') or int(task['min_qty']),
+                                "purchase_quantity": 1,  # 도매꾹 수집 시 최소수량 1개만 사용
                                 "delivery_info": detail_data.get('delivery_info'),
                                 "stock_quantity": detail_data.get('stock_quantity'),
                                 "origin": detail_data.get('origin'),
@@ -476,13 +521,15 @@ async def crawl_domeggook(request: CrawlDomeggookRequest):
                         detail_data = crawl_product_detail(task['url'], headers, session=session)
                         session.close()
                         if detail_data:
+                            if detail_data.get('purchase_quantity', 1) > 1:
+                                return None  # 최소구매수량 1개인 상품만 수집
                             keyword = detail_data.get('keyword') or task.get('keyword')
                             print(f"[크롤링 서비스] process_product_task: keyword={keyword}, detail_data.keyword={detail_data.get('keyword')}, task.keyword={task.get('keyword')}")
                             return {
                                 "product_name": detail_data.get('product_name') or task['name'],
                                 "keyword": keyword,  # 추출된 키워드 (JSON 형식)
                                 "price": detail_data.get('price') or task['price'],
-                                "purchase_quantity": detail_data.get('purchase_quantity') or int(task['min_qty']),
+                                "purchase_quantity": 1,  # 도매꾹 수집 시 최소수량 1개만 사용
                                 "delivery_info": detail_data.get('delivery_info'),
                                 "stock_quantity": detail_data.get('stock_quantity'),
                                 "origin": detail_data.get('origin'),
@@ -599,6 +646,45 @@ async def crawl_domeggook(request: CrawlDomeggookRequest):
         import traceback
         traceback.print_exc()
         raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.post("/api/domeggook/purchase")
+async def domeggook_purchase(request: DomeggookPurchaseRequest):
+    """도매꾹 DOM 제어 기반 구매 (로그인→옵션선택→장바구니 담기)"""
+    import asyncio
+    try:
+        domaekkuk_purchase_mod = None
+        purchase_module_path = os.path.join(crawling_path, "domaekkuk_purchase.py")
+        if os.path.exists(purchase_module_path):
+            import importlib.util
+            spec = importlib.util.spec_from_file_location("domaekkuk_purchase", purchase_module_path)
+            domaekkuk_purchase_mod = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(domaekkuk_purchase_mod)
+        if not domaekkuk_purchase_mod or not hasattr(domaekkuk_purchase_mod, "execute_purchase"):
+            raise HTTPException(status_code=503, detail="domaekkuk_purchase 모듈을 로드할 수 없습니다")
+
+        result = await asyncio.to_thread(
+            domaekkuk_purchase_mod.execute_purchase,
+            username=request.username,
+            password=request.password,
+            product_url=request.product_url,
+            option_value=request.option_value,
+            quantity=request.quantity,
+            headless=request.headless,
+        )
+        return {
+            "success": result.success,
+            "message": result.message,
+            "cart_url": result.cart_url,
+            "error": result.error,
+            "logs": getattr(result, "logs", []) or [],
+        }
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.exception(f"[도매꾹구매] 오류: {e}")
+        raise HTTPException(status_code=500, detail=str(e)[:200])
+
 
 if __name__ == "__main__":
     import uvicorn

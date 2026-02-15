@@ -2,6 +2,7 @@
 서비스 간 통신 클라이언트
 표준화된 서비스 간 통신을 위한 클라이언트
 """
+import asyncio
 import httpx
 import logging
 from typing import Optional, Dict, Any, List
@@ -204,6 +205,4 @@ class ServiceClientFactory:
         cls._clients.clear()
 
 
-# asyncio import 추가
-import asyncio
 

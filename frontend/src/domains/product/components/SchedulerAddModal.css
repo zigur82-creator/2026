@@ -112,6 +112,13 @@
   cursor: not-allowed;
 }
 
+.scheduler-form-static {
+  flex: 1;
+  font-size: 14px;
+  line-height: 32px;
+  color: rgba(0, 0, 0, 0.65);
+}
+
 .scheduler-job-content-group {
   flex: 1;
   display: flex;
@@ -143,6 +150,20 @@
   cursor: pointer;
   font-size: 14px;
   color: rgba(0, 0, 0, 0.85);
+}
+
+.scheduler-checkbox-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  font-size: 14px;
+  color: rgba(0, 0, 0, 0.85);
+}
+
+.scheduler-checkbox-label input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
 }
 
 .scheduler-radio-label input[type="radio"] {

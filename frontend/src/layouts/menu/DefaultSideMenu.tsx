@@ -1,5 +1,5 @@
 import { useLocation, useNavigate } from 'react-router-dom';
-import { useState, useEffect, useMemo, useRef } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import type { MenuItemType } from '../../shared/components/base/menu';
 import SliderMenu from '../../shared/components/base/menu/SliderMenu';
 import {
@@ -43,6 +43,28 @@ export interface MenuItem {
   label: string;
   iconPath?: string;
   children?: MenuItem[];
+  originalKey?: string; // 원본 경로 키 (경로 매칭용)
+}
+
+const MENU_CACHE_KEY = 'app_side_menu_items';
+
+function getCachedMenuItems(): MenuItem[] {
+  try {
+    const raw = sessionStorage.getItem(MENU_CACHE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as MenuItem[];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function setCachedMenuItems(items: MenuItem[]): void {
+  try {
+    sessionStorage.setItem(MENU_CACHE_KEY, JSON.stringify(items));
+  } catch {
+    // ignore
+  }
 }
 
 const DefaultSideMenu = ({ collapsed, onToggle }: DefaultSideMenuProps) => {
@@ -50,94 +72,141 @@ const DefaultSideMenu = ({ collapsed, onToggle }: DefaultSideMenuProps) => {
   const navigate = useNavigate();
   const [defaultKey, setDefaultKey] = useState<string[]>([]);
   const [defaultOpenKeys, setDefaultOpenKeys] = useState<string[]>([]);
-  const [menuItems, setMenuItems] = useState<MenuItem[]>([]);
+  // 페이지 로드 시 캐시된 메뉴를 바로 표시 (lazy 로딩으로 인한 빈 메뉴 방지)
+  const [menuItems, setMenuItems] = useState<MenuItem[]>(getCachedMenuItems);
 
-  // DB에서 메뉴 데이터 로드
+  // DB에서 메뉴 데이터 로드 (캐시는 초기 렌더에 이미 반영됨)
   useEffect(() => {
+    const convertMenuToMenuItem = (menu: Menu): MenuItem => {
+      const hasChildren = menu.children && menu.children.length > 0;
+      return {
+        key: hasChildren ? `parent-${menu.id}` : menu.key,
+        label: menu.label,
+        iconPath: menu.icon_path || undefined,
+        children: menu.children ? menu.children.map(convertMenuToMenuItem) : undefined,
+        originalKey: menu.key,
+      };
+    };
+
     const loadMenus = async () => {
       try {
         const dbMenus = await getMenus({ is_active: true });
         if (dbMenus && dbMenus.length > 0) {
-          // DB 메뉴를 MenuItem 형식으로 변환
-          const convertMenuToMenuItem = (menu: Menu): MenuItem => {
-            // 자식이 있는 경우 경로를 무시하고 임의의 키 사용
-            const hasChildren = menu.children && menu.children.length > 0;
-            return {
-              key: hasChildren ? `parent-${menu.id}` : menu.key,
-              label: menu.label,
-              iconPath: menu.icon_path || undefined,
-              children: menu.children ? menu.children.map(convertMenuToMenuItem) : undefined,
-            };
-          };
           const convertedMenus = dbMenus.map(convertMenuToMenuItem);
           setMenuItems(convertedMenus);
+          setCachedMenuItems(convertedMenus);
         } else {
           setMenuItems([]);
+          setCachedMenuItems([]);
         }
       } catch (error) {
-        console.error('메뉴 데이터 로드 실패:', error);
+        console.error('[DefaultSideMenu] 메뉴 데이터 로드 실패:', error);
         setMenuItems([]);
       }
     };
     loadMenus();
 
-    // 메뉴 업데이트 이벤트 리스너 등록
     const handleMenuUpdate = () => {
       loadMenus();
     };
     window.addEventListener('menuUpdated', handleMenuUpdate);
-    
+
     return () => {
       window.removeEventListener('menuUpdated', handleMenuUpdate);
     };
   }, []);
 
-  // 현재 경로에 따라 부모 메뉴 자동 확장
+  // 메뉴가 로드된 후 현재 경로에 맞는 메뉴 강조 및 부모 메뉴 열기
   useEffect(() => {
-    const findParentKeys = (items: MenuItem[], pathname: string, parentKeys: string[] = []): string[] => {
-      for (const item of items) {
-        if (item.key === pathname) {
-          return parentKeys;
-        }
-        if (item.children) {
-          const found = findParentKeys(item.children, pathname, [...parentKeys, item.key]);
-          if (found.length > 0) {
-            return found;
-          }
-        }
+    if (menuItems.length === 0) return;
+    
+    const pathname = location.pathname;
+
+    // 경로에서 쿼리 파라미터와 해시 제거
+    const normalizePath = (p: string): string => p.split('?')[0].split('#')[0];
+
+    const exactMatch = (item: MenuItem, path: string): boolean => {
+      if (item.key === path) return true;
+      if (item.originalKey != null) {
+        if (item.originalKey === path) return true;
+        // 쿼리 파라미터가 포함된 originalKey도 비교
+        if (normalizePath(item.originalKey) === path) return true;
       }
-      return [];
+      return false;
     };
-    
-    const parentKeys = findParentKeys(menuItems, location.pathname);
-    setDefaultOpenKeys(parentKeys);
-    
-    // 현재 경로와 일치하는 메뉴 찾기
-    const findKeyByPath = (items: MenuItem[], pathname: string): string | null => {
+
+    const pathMatches = (path: string): boolean => {
+      const normalizedPath = normalizePath(path);
+      return pathname === normalizedPath || pathname.startsWith(normalizedPath + '/');
+    };
+
+    type MatchResult = { key: string; parentKeys: string[] };
+
+    const collectWithParents = (
+      items: MenuItem[],
+      parents: string[] = []
+    ): Array<{ item: MenuItem; parentKeys: string[] }> => {
+      const out: Array<{ item: MenuItem; parentKeys: string[] }> = [];
       for (const item of items) {
-        if (item.key === pathname) {
-          return item.key;
-        }
         if (item.children) {
-          const found = findKeyByPath(item.children, pathname);
-          if (found) return found;
+          out.push(...collectWithParents(item.children, [...parents, item.key]));
         }
+        out.push({ item, parentKeys: parents });
       }
-      return null;
+      return out;
     };
+
+    const findBestMatch = (): MatchResult | null => {
+      const candidates = collectWithParents(menuItems);
+
+      const exact = candidates.find(({ item }) => exactMatch(item, pathname));
+      if (exact) return { key: exact.item.key, parentKeys: exact.parentKeys };
+
+      const prefixMatches = candidates.filter(({ item }) => {
+        const p = item.originalKey ?? item.key;
+        return typeof p === 'string' && p.startsWith('/') && pathMatches(p);
+      });
+      if (prefixMatches.length === 0) return null;
+
+      const byPath = (a: { item: MenuItem }, b: { item: MenuItem }) => {
+        const pa = normalizePath((a.item.originalKey ?? a.item.key) as string);
+        const pb = normalizePath((b.item.originalKey ?? b.item.key) as string);
+        return pb.length - pa.length;
+      };
+      prefixMatches.sort(byPath);
+      const best = prefixMatches[0];
+      return { key: best.item.key, parentKeys: best.parentKeys };
+    };
+
+    const match = findBestMatch();
+    const selectedKey = match?.key ?? null;
+    const parentKeys = match?.parentKeys ?? [];
     
-    const selectedKey = findKeyByPath(menuItems, location.pathname);
+    // 선택된 키가 있으면 부모 메뉴를 확실히 열고 선택
     if (selectedKey) {
       setDefaultKey([selectedKey]);
+      if (parentKeys.length > 0) {
+        setDefaultOpenKeys((prevOpenKeys) => {
+          const newOpenKeys = [...new Set([...prevOpenKeys, ...parentKeys])];
+          return newOpenKeys;
+        });
+      }
+    } else {
+      if (parentKeys.length > 0) {
+        setDefaultOpenKeys((prevOpenKeys) => {
+          const newOpenKeys = [...new Set([...prevOpenKeys, ...parentKeys])];
+          return newOpenKeys;
+        });
+      }
     }
-  }, [location.pathname, menuItems]);
+  }, [menuItems, location.pathname, location.search]);
 
   // Accordion 방식 openKeys 변경 핸들러
   const handleAccordionChange = (openKeys: string[]) => {
     setDefaultOpenKeys(openKeys);
   };
 
-  const handleOnClickMenu = (key: string, item?: MenuItem) => () => {
+  const handleOnClickMenu = (key: string) => () => {
     // 자식이 있는 메뉴는 경로 이동하지 않고 펼치기/접기만 수행
     // 접힌 상태에서도 첫 번째 하위 메뉴로 이동하지 않음
     
@@ -314,7 +383,7 @@ const DefaultSideMenu = ({ collapsed, onToggle }: DefaultSideMenuProps) => {
       icon: icon,
       className: depthClass,
       [hasChildren ? 'onTitleClick' : 'onClick']: hasChildren
-        ? handleOnClickMenu(item.key, item)
+        ? handleOnClickMenu(item.key)
         : handleOnClickMenuItem(item.key),
       children: children,
     };

@@ -1,0 +1,191 @@
+/* 표준공정별 설비 매핑 - 원본 화면 동일 퍼블/디자인 */
+
+.eq-process-manage-page .search-table {
+  overflow: hidden;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+
+/* 헤더 우측 아이콘 (별, 폴더, 더보기) */
+.eq-process-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  color: rgba(0, 0, 0, 0.45);
+  font-size: 16px;
+}
+
+.eq-process-header-icon {
+  cursor: pointer;
+}
+
+.eq-process-header-icon:hover {
+  color: rgba(0, 0, 0, 0.65);
+}
+
+/* 라인선택: 라벨 + 가로 라디오 */
+.eq-process-line-section {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.eq-process-line-label {
+  font-size: 14px;
+  color: rgba(0, 0, 0, 0.85);
+  font-weight: 500;
+  flex-shrink: 0;
+}
+
+.eq-process-line-radio {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.eq-process-line-radio .ant-radio-wrapper {
+  margin-right: 0;
+}
+
+/* 설비별 공정 툴바: 왼쪽 섹션명, 오른쪽 버튼들 */
+.eq-process-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  margin-bottom: 12px;
+}
+
+.eq-process-section-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: rgba(0, 0, 0, 0.85);
+}
+
+.eq-process-toolbar-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.eq-process-btn-save .anticon-check {
+  color: #52c41a;
+}
+
+.eq-process-btn-search-option {
+  border-color: #1890ff;
+  color: #1890ff;
+}
+
+/* 검색 옵션 영역: 연한 회색 배경, 상단 테두리 */
+.eq-process-manage-page .option-box {
+  margin-bottom: 12px;
+  padding: 12px 16px;
+  background: #fafafa;
+  border: 1px solid #f0f0f0;
+  border-radius: 4px;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.eq-process-manage-page .option-box-inner {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  flex-wrap: wrap;
+}
+
+.eq-process-manage-page .option-row {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+}
+
+.eq-process-manage-page .option-group {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+.eq-process-manage-page .search-field-label {
+  font-size: 12px;
+  color: rgba(0, 0, 0, 0.85);
+  white-space: nowrap;
+}
+
+.eq-process-manage-page .search-divider {
+  width: 1px;
+  height: 20px;
+  background: #d9d9d9;
+}
+
+.eq-process-manage-page .search-filter-group {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+}
+
+.eq-process-manage-page .search-filter-label {
+  white-space: nowrap;
+  font-size: 12px;
+  width: 70px;
+  color: rgba(0, 0, 0, 0.85);
+}
+
+/* 테이블: 스트라이프 행 */
+.eq-process-manage-page .eq-process-data-table.data-table-container {
+  flex: 1;
+  min-height: 0;
+}
+
+.eq-process-manage-page .eq-process-data-table .data-table tbody tr:nth-child(even) {
+  background-color: #fafafa;
+}
+
+.eq-process-manage-page .eq-process-data-table .data-table tbody tr:nth-child(even):hover {
+  background-color: #e9eaef;
+}
+
+.eq-process-manage-page .eq-process-data-table .data-table tbody tr:nth-child(even) td {
+  background-color: #fafafa;
+}
+
+.eq-process-manage-page .eq-process-data-table .data-table tbody tr:nth-child(even):hover td {
+  background-color: #e9eaef;
+}
+
+.eq-process-manage-page .eq-process-data-table .data-table tbody tr:nth-child(even) td.column-fixed {
+  background-color: #fafafa !important;
+}
+
+.eq-process-manage-page .eq-process-data-table .data-table tbody tr:nth-child(even):hover td.column-fixed {
+  background-color: #e9eaef !important;
+}
+
+/* 하위설비(건) 셀: 숫자 + 아래 화살표 */
+.eq-process-sub-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.eq-process-sub-chevron {
+  font-size: 12px;
+  color: rgba(0, 0, 0, 0.45);
+  cursor: pointer;
+}
+
+/* 페이징 Total 문구 */
+.eq-process-manage-page .eq-process-data-table .pagination-total {
+  font-size: 14px;
+  color: rgba(0, 0, 0, 0.65);
+}

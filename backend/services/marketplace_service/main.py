@@ -7,22 +7,91 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from typing import List, Optional, Dict
 import os
+import sys
+from pathlib import Path
 import httpx
-import logging
 import hashlib
 import time
 from collections import defaultdict
-logger = logging.getLogger(__name__)
+
+# 공통 라이브러리 경로 추가
+shared_path = Path(__file__).parent.parent.parent / "shared"
+if str(shared_path) not in sys.path:
+    sys.path.insert(0, str(shared_path))
+
+# 공통 라이브러리 사용
+try:
+    from common import config, setup_logger, LoggingMiddleware
+    USE_SHARED_LIB = True
+except ImportError:
+    import logging
+    USE_SHARED_LIB = False
+    logging.basicConfig(
+        level=logging.INFO,
+        format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
+        datefmt='%Y-%m-%d %H:%M:%S'
+    )
+
+# 로거 설정
+if USE_SHARED_LIB:
+    logger = setup_logger(__name__, level=config.LOG_LEVEL)
+else:
+    logger = logging.getLogger(__name__)
 
 # 쿠팡 API 라우터 import
+coupang_router = None
 try:
     from .routers import coupang_router
 except ImportError:
     try:
         from routers import coupang_router
     except ImportError:
-        coupang_router = None
-        logger.warning("쿠팡 API 라우터를 로드할 수 없습니다. routers/coupang_router.py 파일을 확인하세요.")
+        try:
+            # main.py에서 동적 로드 시 경로 문제 해결
+            import importlib.util
+            
+            # utils 경로를 먼저 sys.path에 추가 (coupang_router가 상대 import 사용)
+            utils_path = Path(__file__).parent / "utils"
+            routers_path = Path(__file__).parent / "routers"
+            if str(utils_path) not in sys.path:
+                sys.path.insert(0, str(utils_path))
+            if str(routers_path) not in sys.path:
+                sys.path.insert(0, str(routers_path))
+            
+            # coupang_client를 먼저 로드
+            client_path = utils_path / "coupang_client.py"
+            if client_path.exists():
+                spec_client = importlib.util.spec_from_file_location("coupang_client", client_path)
+                coupang_client_module = importlib.util.module_from_spec(spec_client)
+                sys.modules["coupang_client"] = coupang_client_module
+                spec_client.loader.exec_module(coupang_client_module)
+            
+            # coupang_router 로드 (상대 import 문제 우회)
+            router_path = routers_path / "coupang_router.py"
+            if router_path.exists():
+                # 파일 내용 수정하여 상대 import를 절대 import로 변경
+                with open(router_path, 'r', encoding='utf-8') as f:
+                    router_code = f.read()
+                
+                # 상대 import를 절대 import로 변경
+                modified_code = router_code.replace(
+                    "from ..utils.coupang_client import CoupangAPIClient",
+                    "from coupang_client import CoupangAPIClient"
+                )
+                
+                # 수정된 코드 실행
+                import types
+                coupang_router = types.ModuleType("coupang_router")
+                sys.modules["coupang_router"] = coupang_router
+                exec(compile(modified_code, router_path, 'exec'), coupang_router.__dict__)
+                
+                logger.info(f"쿠팡 API 라우터를 동적으로 로드했습니다: {router_path}")
+            else:
+                logger.warning(f"쿠팡 API 라우터 파일을 찾을 수 없습니다: {router_path}")
+        except Exception as e:
+            import traceback
+            logger.warning(f"쿠팡 API 라우터를 로드할 수 없습니다: {e}")
+            traceback.print_exc()
 
 # 중복 요청 방지를 위한 캐시 (요청 해시 -> 타임스탬프)
 _request_cache = defaultdict(lambda: {'timestamp': 0, 'response': None})
@@ -67,6 +136,7 @@ app = FastAPI(
     version="1.0.0"
 )
 
+# CORS 설정
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -74,6 +144,10 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# 로깅 미들웨어 추가 (공통 라이브러리 사용 가능한 경우)
+if USE_SHARED_LIB:
+    app.add_middleware(LoggingMiddleware)
 
 # 쿠팡 API 라우터 등록
 if coupang_router:

@@ -3,10 +3,28 @@
 """
 import httpx
 import os
-import logging
+import sys
+from pathlib import Path
 from typing import Dict, List, Optional
 
-logger = logging.getLogger(__name__)
+# 공통 라이브러리 경로 추가
+shared_path = Path(__file__).parent.parent.parent.parent / "shared"
+if str(shared_path) not in sys.path:
+    sys.path.insert(0, str(shared_path))
+
+# 공통 라이브러리 사용
+try:
+    from common import config, setup_logger
+    USE_SHARED_LIB = True
+except ImportError:
+    import logging
+    USE_SHARED_LIB = False
+
+# 로거 설정
+if USE_SHARED_LIB:
+    logger = setup_logger(__name__)
+else:
+    logger = logging.getLogger(__name__)
 
 class CrawlingClient:
     """크롤링 서비스와 통신하는 클라이언트"""

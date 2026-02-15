@@ -4,7 +4,9 @@
 import re
 import json
 import asyncio
+import random
 from datetime import datetime
+from pathlib import Path
 from typing import Optional, Dict, Any
 from concurrent.futures import ThreadPoolExecutor
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
@@ -152,12 +154,7 @@ class SchedulerService:
                 self._save_log(db, "Error", "SchedulerService", error_msg)
                 return
             
-            if scheduler.Status != "Active":
-                info_msg = f"스케줄러가 비활성 상태입니다: {scheduler_id} (Status: {scheduler.Status})"
-                logger.info(info_msg)
-                self._save_log(db, "Info", "SchedulerService", info_msg)
-                return
-            
+            # 1회 실행(수동 실행)은 상태(Active/Off)와 관계없이 허용. 주기 실행만 상태에 따라 스케줄 등록/해제됨.
             start_msg = f"스케줄러 실행 시작: ID={scheduler_id}, Type={scheduler.Type}, Content={scheduler.JobContent}"
             logger.info(start_msg)
             self._save_log(db, "Info", "SchedulerService", start_msg, 
@@ -172,6 +169,8 @@ class SchedulerService:
                 await self._execute_crawling_job(scheduler, db)
             elif scheduler.Type.lower() in ["동기화", "sync", "synchronization"]:
                 await self._execute_sync_job(scheduler, db)
+            elif scheduler.Type.lower() in ["auto_register", "상품자동등록", "auto-register"]:
+                await self._execute_auto_register_job(scheduler, db)
             else:
                 warning_msg = f"알 수 없는 작업 타입: {scheduler.Type}"
                 logger.warning(warning_msg)
@@ -216,7 +215,15 @@ class SchedulerService:
                     keyword = None
                 elif "검색" in scheduler.JobContent or "search" in job_content:
                     crawl_type = "search"
-                    keyword = parameters.get("keyword") or scheduler.Category
+                    keyword_mode = parameters.get("keyword_mode")
+                    if keyword_mode == "auto":
+                        keyword = self._resolve_auto_keyword(db)
+                    elif keyword_mode == "season":
+                        keyword = await self._resolve_season_keyword(parameters.get("season_period"))
+                    elif parameters.get("use_category_keyword"):
+                        keyword = scheduler.Category
+                    else:
+                        keyword = parameters.get("keyword") or scheduler.Category
                 else:
                     crawl_type = "best"
                     keyword = None
@@ -291,7 +298,63 @@ class SchedulerService:
                           exception=str(e), stack_trace=stack_trace,
                           additional_data={"scheduler_id": scheduler.Id})
             raise
-    
+
+    def _resolve_auto_keyword(self, db: Session) -> Optional[str]:
+        """자동키워드: 쇼핑키워드 임의선정. DB 카테고리 또는 기본 목록에서 랜덤 1개."""
+        try:
+            rows = (
+                db.query(CrawledProduct.Category)
+                .filter(CrawledProduct.Category.isnot(None), CrawledProduct.Category != "")
+                .distinct()
+                .limit(500)
+                .all()
+            )
+            pool = [r[0].strip() for r in rows if r[0] and r[0].strip()]
+            if pool:
+                return random.choice(pool)
+        except Exception as e:
+            logger.warning(f"자동키워드 DB 조회 실패: {e}")
+        fallback = [
+            "패션의류", "패션잡화", "화장품/미용", "디지털/가전", "가구/인테리어",
+            "출산/육아", "식품", "스포츠/레저", "생활/건강", "여가/생활편의", "도서",
+        ]
+        return random.choice(fallback)
+
+    async def _resolve_season_keyword(self, period: Optional[str]) -> Optional[str]:
+        """시즌키워드: 네이버 데이터랩 쇼핑인사이트 DOM 제어 → 분야 랜덤, 기간 설정, 인기검색어 TOP20 중 랜덤 1개."""
+        if not period or not re.match(r"^\d{4}-\d{2}$", period.strip()):
+            from datetime import date
+            d = date.today()
+            y, m = d.year - 1, d.month + 1
+            if m > 12:
+                y, m = y + 1, 1
+            period = f"{y}-{m:02d}"  # 현재월 기준 작년 다음달 (예: 2026-01 → 2025-02)
+        else:
+            period = period.strip()
+        crawl_root = Path(__file__).resolve().parent.parent.parent.parent / "Crawling"
+        script = crawl_root / "naver_datalab_season.py"
+        if not script.is_file():
+            logger.warning(f"시즌키워드 스크립트 없음: {script}, 기본 키워드 사용")
+            return random.choice(["패션의류", "식품", "생활/건강"])
+        try:
+            proc = await asyncio.create_subprocess_exec(
+                "python", str(script), "--period", period,
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.PIPE,
+                cwd=str(crawl_root),
+            )
+            stdout, stderr = await asyncio.wait_for(proc.communicate(), timeout=90)
+            out = (stdout or b"").decode("utf-8", errors="ignore").strip()
+            if proc.returncode == 0 and out:
+                return out.split("\n")[0].strip()
+            if stderr:
+                logger.warning(f"시즌키워드 스크립트 stderr: {stderr.decode('utf-8', errors='ignore')[:300]}")
+        except asyncio.TimeoutError:
+            logger.warning("시즌키워드 스크립트 타임아웃(90s)")
+        except Exception as e:
+            logger.warning(f"시즌키워드 실행 오류: {e}")
+        return random.choice(["패션의류", "식품", "생활/건강"])
+
     async def _execute_sync_job(self, scheduler: Scheduler, db: Session):
         """동기화 작업 실행 - AS_Products 상품 최신화 (CrawledAt 기준 오래된 것부터)"""
         start_time = datetime.now()
@@ -315,6 +378,8 @@ class SchedulerService:
                     error_msg = "도매꾹 사이트를 찾을 수 없습니다"
                     logger.error(error_msg)
                     self._save_log(db, "Error", "SyncService", error_msg)
+                    scheduler.LastExecutedAt = datetime.now()
+                    db.commit()
                     return
                 
                 # CrawledAt 기준 오래된 것부터 정렬하여 URL 목록 가져오기
@@ -338,6 +403,8 @@ class SchedulerService:
                     info_msg = "동기화할 기존 상품이 없습니다"
                     logger.info(info_msg)
                     self._save_log(db, "Info", "SyncService", info_msg)
+                    scheduler.LastExecutedAt = datetime.now()
+                    db.commit()
                     return
                 
                 logger.info(f"동기화 대상 상품 {len(product_urls)}개 발견 (CrawledAt 기준 오래된 것부터)")
@@ -364,6 +431,10 @@ class SchedulerService:
                 failed_urls = []
                 all_products = []  # 모든 상품 데이터 수집
                 
+                from services.product_service import ProductService
+                _product_service = ProductService()
+                _out_of_stock_phrase = ProductService.OUT_OF_STOCK_PRODUCT_NAME_PHRASE
+
                 for idx, url in enumerate(product_urls, 1):
                     try:
                         logger.info(f"[동기화 진행] {idx}/{len(product_urls)}: {url}")
@@ -378,53 +449,75 @@ class SchedulerService:
                             skip_job_creation=True  # CrawlingJob 생성 건너뛰기 (동기화 작업은 하나의 Job만 사용)
                         )
                         
-                        # 크롤링 결과에서 상품 데이터 수집
-                        if result.get('success', False) and result.get('products'):
-                            all_products.extend(result.get('products', []))
-                        
-                        if result.get('success', False):
-                            count = result.get('count', 0)
-                            if count > 0:
-                                success_count += 1
-                                total_count += count
-                                logger.info(f"[동기화 성공] {idx}/{len(product_urls)}: {url}")
-                            else:
-                                failed_count += 1
-                                failed_urls.append(url)
-                                logger.warning(f"[동기화 실패] {idx}/{len(product_urls)}: {url} (상품 데이터 없음)")
-                        else:
+                        products_from_crawl = result.get('products') or []
+                        # 품절/판매종료: 결과 없음 또는 상품명이 해당 문구 → 기존 상품 삭제
+                        if not products_from_crawl:
+                            if _product_service.delete_product_by_url_if_out_of_stock(db, site, url):
+                                logger.info(f"[동기화] 품절/판매종료로 상품 삭제: {url}")
                             failed_count += 1
                             failed_urls.append(url)
+                            logger.warning(f"[동기화 실패] {idx}/{len(product_urls)}: {url} (상품 데이터 없음)")
+                        else:
+                            first = products_from_crawl[0]
+                            name = (first.get('product_name') or first.get('name') or '').strip()
+                            if name and _out_of_stock_phrase in name:
+                                if _product_service.delete_product_by_url_if_out_of_stock(db, site, url):
+                                    logger.info(f"[동기화] 품절/판매종료로 상품 삭제: {url}")
+                                failed_count += 1
+                                failed_urls.append(url)
+                                logger.warning(f"[동기화 실패] {idx}/{len(product_urls)}: {url} (품절/판매종료)")
+                            else:
+                                all_products.extend(products_from_crawl)
+                                success_count += 1
+                                total_count += len(products_from_crawl)
+                                logger.info(f"[동기화 성공] {idx}/{len(product_urls)}: {url}")
+                        if not result.get('success', False) and products_from_crawl:
                             error_detail = result.get('error', 'Unknown error')
-                            logger.warning(f"[동기화 실패] {idx}/{len(product_urls)}: {url} - {error_detail}")
+                            logger.warning(f"[동기화] URL 성공했으나 success=False: {url} - {error_detail}")
                             
                     except Exception as e:
                         failed_count += 1
                         failed_urls.append(url)
                         logger.error(f"[동기화 오류] {idx}/{len(product_urls)}: {url} - {str(e)}", exc_info=True)
                 
-                # 수집한 모든 상품을 하나의 CrawlingJob으로 저장
+                # 수집한 모든 상품을 하나의 CrawlingJob으로 저장 (금액·재고 등 변경분 업데이트)
                 if all_products:
                     try:
-                        from services.product_service import ProductService
-                        product_service = ProductService()
-                        await product_service.save_crawled_products(
+                        await _product_service.save_crawled_products(
                             db=db,
                             job=sync_job,
                             site=site,
                             products=all_products
                         )
                         logger.info(f"[동기화] {len(all_products)}개 상품 데이터 저장 완료")
+                        # 등록대기 리스트 정보 최신화: 이번에 갱신된 상품의 pending/failed 등록건 ApiRequestMessage 비우기
+                        updated_product_ids = []
+                        for p in all_products:
+                            url = p.get("url") or p.get("product_url", "")
+                            sid = _product_service.extract_product_id_from_url(url)
+                            if not sid:
+                                continue
+                            row = db.query(CrawledProduct).filter(
+                                CrawledProduct.SourceSiteId == site.Id,
+                                CrawledProduct.SourceProductId == sid
+                            ).first()
+                            if row:
+                                updated_product_ids.append(row.Id)
+                        updated_product_ids = list(set(updated_product_ids))
+                        if updated_product_ids:
+                            refreshed = _product_service.refresh_pending_registered_products(db, updated_product_ids)
+                            logger.info(f"[동기화] 등록대기 리스트 최신화: {refreshed}건 ApiRequestMessage 갱신 예정")
                     except Exception as e:
                         logger.error(f"[동기화] 상품 데이터 저장 실패: {str(e)}", exc_info=True)
                 
-                # CrawlingJob 완료 처리
+                # CrawlingJob·스케줄러 DB 반영 (동기화 결과 저장)
                 sync_job.Status = "Completed"
                 sync_job.TotalItems = len(product_urls)
                 sync_job.ProcessedItems = len(product_urls)
                 sync_job.SuccessCount = success_count
                 sync_job.FailCount = failed_count
                 sync_job.CompletedAt = datetime.now()
+                scheduler.LastExecutedAt = datetime.now()
                 db.commit()
                 
                 duration = (datetime.now() - start_time).total_seconds()
@@ -456,6 +549,106 @@ class SchedulerService:
                           additional_data={"scheduler_id": scheduler.Id})
             raise
     
+    async def _execute_auto_register_job(self, scheduler: Scheduler, db: Session):
+        """
+        상품 자동등록 스케줄: 크롤링된 상품 중 등록 가능한 것을 registered-products에 pending 추가 후,
+        대기상품(pending_registerable) 일괄 쿠팡 등록(confirm-and-register) 실행.
+        """
+        import os
+        import json as _json
+        from services.auto_register_service import (
+            get_coupang_settings_for_auto_register,
+            create_pending_registered_product_rows,
+            get_pending_registerable_registered_product_ids,
+        )
+        from routers.sellers_router import _confirm_and_register_impl
+        from fastapi import HTTPException
+
+        start_time = datetime.now()
+        try:
+            parameters = {}
+            if scheduler.Parameters:
+                try:
+                    parameters = _json.loads(scheduler.Parameters)
+                except Exception:
+                    pass
+            user_id_filter = parameters.get("user_id")
+            marketplace_setting_id_filter = parameters.get("marketplace_setting_id")
+            max_create = parameters.get("max_create") or scheduler.JobQuantity or 10
+            max_confirm = parameters.get("max_confirm", 10)
+
+            settings = get_coupang_settings_for_auto_register(
+                db,
+                user_id_filter=user_id_filter,
+                marketplace_setting_id_filter=marketplace_setting_id_filter,
+            )
+            if not settings:
+                msg = "상품자동등록: 대상 쿠팡 마켓플레이스 설정이 없습니다."
+                logger.info(msg)
+                self._save_log(db, "Info", "AutoRegisterService", msg,
+                              additional_data={"scheduler_id": scheduler.Id})
+                scheduler.LastExecutedAt = datetime.now()
+                db.commit()
+                return
+
+            total_created = 0
+            total_confirm_ok = 0
+            total_confirm_fail = 0
+            base_url = os.getenv("PUBLIC_API_BASE_URL", "").strip() or "http://localhost:8000"
+
+            for user_id, setting_id in settings:
+                try:
+                    created = create_pending_registered_product_rows(
+                        db, user_id, setting_id, limit=max_create
+                    )
+                    total_created += created
+                    if created:
+                        logger.info(f"[상품자동등록] 설정 {setting_id} 사용자 {user_id}: pending 등록 {created}건 추가")
+
+                    rp_ids = get_pending_registerable_registered_product_ids(
+                        db, user_id, setting_id, limit=max_confirm
+                    )
+                    for rp_id in rp_ids:
+                        try:
+                            await _confirm_and_register_impl(
+                                db, rp_id, user_id, base_url, api_request_message_override=None
+                            )
+                            total_confirm_ok += 1
+                        except HTTPException as he:
+                            total_confirm_fail += 1
+                            logger.warning(f"[상품자동등록] confirm-and-register 실패 rp_id={rp_id}: {he.detail}")
+                        except Exception as e:
+                            total_confirm_fail += 1
+                            logger.warning(f"[상품자동등록] confirm-and-register 예외 rp_id={rp_id}: {e}")
+                except Exception as e:
+                    logger.warning(f"[상품자동등록] 설정 {setting_id} 처리 중 오류: {e}")
+                    self._save_log(db, "Warning", "AutoRegisterService", str(e),
+                                  additional_data={"scheduler_id": scheduler.Id, "setting_id": setting_id})
+
+            scheduler.LastExecutedAt = datetime.now()
+            db.commit()
+            duration = (datetime.now() - start_time).total_seconds()
+            success_msg = (
+                f"상품자동등록 완료: pending 추가 {total_created}건, 쿠팡 일괄등록 성공 {total_confirm_ok}건, 실패 {total_confirm_fail}건, 소요 {duration:.2f}초"
+            )
+            logger.info(success_msg)
+            self._save_log(db, "Info", "AutoRegisterService", success_msg,
+                          additional_data={
+                              "scheduler_id": scheduler.Id,
+                              "total_created": total_created,
+                              "total_confirm_ok": total_confirm_ok,
+                              "total_confirm_fail": total_confirm_fail,
+                              "duration_seconds": duration,
+                          })
+        except Exception as e:
+            error_msg = f"상품자동등록 스케줄 실행 오류: {str(e)}"
+            logger.error(error_msg, exc_info=True)
+            stack_trace = "".join(tb.format_exception(type(e), e, e.__traceback__))
+            self._save_log(db, "Error", "AutoRegisterService", error_msg,
+                          exception=str(e), stack_trace=stack_trace,
+                          additional_data={"scheduler_id": scheduler.Id})
+            raise
+
     def load_and_schedule_all(self):
         """데이터베이스에서 모든 Active 스케줄러를 로드하여 스케줄링"""
         db: Session = SessionLocal()
@@ -541,6 +734,19 @@ class SchedulerService:
         except Exception as e:
             logger.error(f"스케줄러 작업 추가 오류 (ID={scheduler.Id}): {str(e)}", exc_info=True)
     
+    def get_job_next_run_time(self, scheduler_id: int):
+        """등록된 스케줄 작업의 다음 실행 시각 반환 (없으면 None)."""
+        if scheduler_id not in self.running_jobs:
+            return None
+        job_id = self.running_jobs[scheduler_id]
+        try:
+            job = self.scheduler.get_job(job_id)
+            if job and getattr(job, "next_run_time", None):
+                return job.next_run_time
+        except Exception:
+            pass
+        return None
+
     def remove_scheduler_job(self, scheduler_id: int):
         """스케줄러 작업 제거"""
         if scheduler_id in self.running_jobs:

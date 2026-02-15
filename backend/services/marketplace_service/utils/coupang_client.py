@@ -130,24 +130,29 @@ class CoupangAPIClient:
     
     async def get_outbound_shipping_centers(
         self,
-        user_id: Optional[str] = None
+        page_num: Optional[int] = None,
+        page_size: Optional[int] = None,
+        place_names: Optional[List[str]] = None,
+        place_codes: Optional[List[int]] = None
     ) -> Dict[str, Any]:
         """
-        출고지 조회 API
-        
-        Args:
-            user_id: 쿠팡 Wing ID (선택, 기본값: vendor_user_id)
-        
-        Returns:
-            API 응답 데이터
+        출고지 조회 API (marketplace_openapi v2)
+        문서: https://developers.coupangcorp.com/hc/ko/articles/360033644754
+
+        1) 전체 목록: pageNum, pageSize만 전달 (기본 pageNum=1, pageSize=50)
+        2) 특정 출고지: placeNames 또는 placeCodes만 전달
+        (pageNum & pageSize) or placeCodes or placeNames 중 하나 필수.
         """
-        user_id = user_id or self.vendor_user_id
-        if not user_id:
-            raise ValueError("user_id가 필요합니다")
-        
-        path = f"/v2/providers/openapi/apis/api/v5/vendors/{self.vendor_id}/outboundShippingCenters"
-        params = {"userId": user_id}
-        
+        path = "/v2/providers/marketplace_openapi/apis/api/v2/vendor/shipping-place/outbound"
+        params: Dict[str, Any] = {}
+        if place_names:
+            params["placeNames"] = place_names[0] if len(place_names) == 1 else place_names
+        elif place_codes:
+            params["placeCodes"] = place_codes[0] if len(place_codes) == 1 else place_codes
+        else:
+            params["pageNum"] = page_num if page_num is not None else 1
+            params["pageSize"] = min(page_size if page_size is not None else 50, 50)
+
         return await self._request("GET", path, params=params)
     
     async def create_return_center(
@@ -308,22 +313,39 @@ class CoupangAPIClient:
         """
         path = f"/v2/providers/openapi/apis/api/v5/vendors/{self.vendor_id}/outboundShippingCenters/{outbound_shipping_place_code}"
         
+        try:
+            code_num = int(outbound_shipping_place_code)
+        except (TypeError, ValueError):
+            code_num = None
+
         body = {
             "vendorId": self.vendor_id,
-            "userId": user_id
+            "userId": user_id,
         }
-        
+        if code_num is not None:
+            body["outboundShippingPlaceCode"] = code_num
         if place_name:
-            body["placeName"] = place_name
-        if place_addresses:
-            body["placeAddresses"] = place_addresses
-        if phone_number1:
-            body["phoneNumber1"] = phone_number1
-        if phone_number2:
-            body["phoneNumber2"] = phone_number2
-        if return_center_code:
+            body["shippingPlaceName"] = place_name
+        if place_addresses and len(place_addresses) > 0:
+            # 쿠팡 API: 단일 주소는 JIBUN만 허용, 2개일 때는 JIBUN+ROADNAME. ROADNAME만 단일로 보내면 400.
+            def _default_address_type(idx: int) -> str:
+                return "JIBUN" if idx == 0 else "ROADNAME"
+
+            body["placeAddresses"] = [
+                {
+                    "addressType": addr.get("addressType") or _default_address_type(i),
+                    "countryCode": addr.get("countryCode") or "KR",
+                    "companyContactNumber": addr.get("companyContactNumber") or (phone_number1 or ""),
+                    "phoneNumber2": addr.get("phoneNumber2") or (phone_number2 or ""),
+                    "returnZipCode": str(addr.get("returnZipCode") or addr.get("zipCode") or ""),
+                    "returnAddress": addr.get("returnAddress") or addr.get("address") or "",
+                    "returnAddressDetail": addr.get("returnAddressDetail") or addr.get("addressDetail") or "",
+                }
+                for i, addr in enumerate(place_addresses)
+            ]
+        elif return_center_code:
             body["returnCenterCode"] = return_center_code
-        
+
         return await self._request("PUT", path, json_data=body)
     
     # ==================== 카테고리 API ====================
@@ -442,15 +464,15 @@ class CoupangAPIClient:
     ) -> Dict[str, Any]:
         """
         상품 생성 API
+        쿠팡 공식 문서: POST /v2/providers/seller_api/apis/api/v1/marketplace/seller-products
         
         Args:
-            product_data: 상품 데이터 (문서에 명시된 모든 필드 포함)
+            product_data: 상품 데이터 (문서에 명시된 모든 필드 포함, vendorId는 body에 포함)
         
         Returns:
             API 응답 데이터
         """
-        path = f"/v2/providers/openapi/apis/api/v5/vendors/{self.vendor_id}/products"
-        
+        path = "/v2/providers/seller_api/apis/api/v1/marketplace/seller-products"
         return await self._request("POST", path, json_data=product_data)
     
     async def request_product_approval(
@@ -547,16 +569,16 @@ class CoupangAPIClient:
         seller_product_id: int
     ) -> Dict[str, Any]:
         """
-        상품 삭제 API
+        상품 삭제 API (seller_api)
+        상품이 승인대기중이 아니고, 옵션(아이템)이 모두 판매중지된 경우에만 삭제 가능.
         
         Args:
-            seller_product_id: 등록상품ID
+            seller_product_id: 등록상품ID (sellerProductId)
         
         Returns:
-            API 응답 데이터
+            API 응답 데이터 (code, message, data)
         """
-        path = f"/v2/providers/openapi/apis/api/v5/vendors/{self.vendor_id}/products/{seller_product_id}"
-        
+        path = f"/v2/providers/seller_api/apis/api/v1/marketplace/seller-products/{seller_product_id}"
         return await self._request("DELETE", path)
     
     async def get_product_inflow_status(

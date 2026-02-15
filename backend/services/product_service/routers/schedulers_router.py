@@ -106,7 +106,11 @@ async def get_schedulers(
         
         total_count = query.count()
         schedulers = query.offset((page - 1) * page_size).limit(page_size).all()
-        
+        next_run_times = {}
+        if scheduler_service:
+            for s in schedulers:
+                nt = scheduler_service.get_job_next_run_time(s.Id)
+                next_run_times[s.Id] = nt.isoformat() if nt else None
         return {
             "success": True,
             "data": {
@@ -120,6 +124,7 @@ async def get_schedulers(
                         "job_quantity": s.JobQuantity,
                         "job_cycle": s.JobCycle or "-",
                         "last_executed_at": s.LastExecutedAt.isoformat() if s.LastExecutedAt else None,
+                        "next_run_at": next_run_times.get(s.Id),
                         "status": s.Status,
                     }
                     for s in schedulers
@@ -175,6 +180,9 @@ async def create_scheduler(request: SchedulerCreateRequest, db: Session = Depend
         if request.type.lower() in ["sync", "동기화", "synchronization"]:
             if not job_content:
                 job_content = "동기화"
+        if request.type.lower() in ["auto_register", "상품자동등록", "auto-register"]:
+            if not job_content:
+                job_content = "상품자동등록"
         
         scheduler = Scheduler(
             Type=request.type,

@@ -1,7 +1,7 @@
 /**
- * 스토어별 API 테스트 모드 컴포넌트
+ * 스토어별 API 문서 모드 컴포넌트
  * 상단 탭: 카테고리 선택 (1뎁스) + API 선택 (2뎁스)
- * 하단: 선택한 API 테스트 영역
+ * 하단: 선택한 API 문서 및 테스트 영역
  */
 import { useState, useEffect, useMemo, useRef } from 'react';
 import {
@@ -11,26 +11,26 @@ import {
 } from 'antd';
 import type { DataNode } from 'antd/es/tree';
 import { marketplaceSettingApi, type MarketplaceSetting } from '../api/marketplaceSetting';
-import ShippingPlaceManagement from './ApiTestPageStoreMode/ShippingPlaceManagement';
-import MetaInformationManagement from './ApiTestPageStoreMode/MetaInformationManagement';
-import CategoryListManagement from './ApiTestPageStoreMode/CategoryListManagement';
-import CategoryRecommendation from './ApiTestPageStoreMode/CategoryRecommendation';
-import ProductInquiry from './ApiTestPageStoreMode/ProductInquiry';
-import GenericApiTest from './ApiTestPageStoreMode/GenericApiTest';
-import InboundShippingPlaceModal from './ApiTestPageStoreMode/modals/InboundShippingPlaceModal';
-import ReturnFeeDetailModal from './ApiTestPageStoreMode/modals/ReturnFeeDetailModal';
+import ShippingPlaceManagement from './ApiDocsPageStoreMode/ShippingPlaceManagement';
+import MetaInformationManagement from './ApiDocsPageStoreMode/MetaInformationManagement';
+import CategoryListManagement from './ApiDocsPageStoreMode/CategoryListManagement';
+import CategoryRecommendation from './ApiDocsPageStoreMode/CategoryRecommendation';
+import ProductInquiry from './ApiDocsPageStoreMode/ProductInquiry';
+import GenericApiTest from './ApiDocsPageStoreMode/GenericApiTest';
+import InboundShippingPlaceModal from './ApiDocsPageStoreMode/modals/InboundShippingPlaceModal';
+import ReturnFeeDetailModal from './ApiDocsPageStoreMode/modals/ReturnFeeDetailModal';
 import { 
   getCoupangApiStructure,
   DEFAULT_PLACE_ADDRESS_FIELDS 
-} from './ApiTestPageStoreMode/constants';
-import type { StoreDetail, UserInfo, PlaceAddressFields } from './ApiTestPageStoreMode/types';
-import './ApiTestPage.css';
+} from './ApiDocsPageStoreMode/constants';
+import type { StoreDetail, UserInfo, PlaceAddressFields } from './ApiDocsPageStoreMode/types';
+import './ApiDocsPage.css';
 
-interface ApiTestPageStoreModeProps {
+interface ApiDocsPageStoreModeProps {
   initialSetting?: MarketplaceSetting;
 }
 
-const ApiTestPageStoreMode = ({ initialSetting }: ApiTestPageStoreModeProps) => {
+const ApiDocsPageStoreMode = ({ initialSetting }: ApiDocsPageStoreModeProps) => {
   const [selectedStore, setSelectedStore] = useState<MarketplaceSetting | null>(initialSetting || null);
   const [selectedStoreDetail, setSelectedStoreDetail] = useState<StoreDetail | null>(null);
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
@@ -393,7 +393,7 @@ const ApiTestPageStoreMode = ({ initialSetting }: ApiTestPageStoreModeProps) => 
       {selectedStore && (
         <div 
           ref={treePanelRef}
-          className="api-test-tree-panel"
+          className="api-docs-tree-panel"
           style={{ 
             height: '100%',
             display: 'flex',
@@ -459,7 +459,7 @@ const ApiTestPageStoreMode = ({ initialSetting }: ApiTestPageStoreModeProps) => 
           height: '100%',
         }}
       >
-        <div className="api-test-content-panel">
+        <div className="api-docs-content-panel">
           {renderRightContent()}
         </div>
         {/* 반품비 상세 모달 */}
@@ -478,4 +478,4 @@ const ApiTestPageStoreMode = ({ initialSetting }: ApiTestPageStoreModeProps) => 
   );
 };
 
-export default ApiTestPageStoreMode;
+export default ApiDocsPageStoreMode;

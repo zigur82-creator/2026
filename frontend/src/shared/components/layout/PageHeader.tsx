@@ -95,7 +95,6 @@ export default function PageHeader({ title, className = '', rightContent }: Page
         <span className="page-title">{menuTitle}</span>
         {rightContent && <div className="page-header-right">{rightContent}</div>}
       </div>
-      <div className="page-header-bottom"></div>
     </>
   );
 }

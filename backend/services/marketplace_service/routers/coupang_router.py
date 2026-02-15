@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field
 from typing import Optional, List, Dict, Any
 import logging
 import os
+import httpx
 
 from ..utils.coupang_client import CoupangAPIClient
 
@@ -190,26 +191,41 @@ async def create_outbound_shipping_center(
 
 @router.get("/outbound-shipping-centers")
 async def get_outbound_shipping_centers(
-    user_id: Optional[str] = Query(None, description="쿠팡 Wing ID"),
+    page_num: Optional[int] = Query(None, description="페이지 번호 (전체 목록 조회 시)"),
+    page_size: Optional[int] = Query(None, description="페이지당 건수, Max=50 (전체 목록 조회 시)"),
+    place_names: Optional[str] = Query(None, description="출고지명, 쉼표 구분 (특정 출고지 조회 시)"),
+    place_codes: Optional[str] = Query(None, description="출고지 코드, 쉼표 구분 (특정 출고지 조회 시)"),
     x_coupang_access_key: Optional[str] = Header(None, alias="X-Coupang-Access-Key"),
     x_coupang_secret_key: Optional[str] = Header(None, alias="X-Coupang-Secret-Key"),
     x_coupang_vendor_id: Optional[str] = Header(None, alias="X-Coupang-Vendor-Id"),
     x_coupang_vendor_user_id: Optional[str] = Header(None, alias="X-Coupang-Vendor-User-Id")
 ):
     """
-    출고지 조회 API
+    출고지 조회 API (marketplace_openapi v2)
+    문서: https://developers.coupangcorp.com/hc/ko/articles/360033644754
+    - 전체 목록: page_num, page_size
+    - 특정 출고지: place_names 또는 place_codes
     """
     try:
         client = get_coupang_client(
             access_key=x_coupang_access_key,
             secret_key=x_coupang_secret_key,
             vendor_id=x_coupang_vendor_id,
-            vendor_user_id=x_coupang_vendor_user_id or user_id
+            vendor_user_id=x_coupang_vendor_user_id
+        )
+        names_list = [s.strip() for s in place_names.split(",") if s.strip()] if place_names and place_names.strip() else None
+        codes_list = [int(s.strip()) for s in place_codes.split(",") if s.strip() and s.strip().isdigit()] if place_codes and place_codes.strip() else None
+        result = await client.get_outbound_shipping_centers(
+            page_num=page_num,
+            page_size=page_size,
+            place_names=names_list,
+            place_codes=codes_list,
         )
         
-        result = await client.get_outbound_shipping_centers(user_id=user_id)
-        
         return {"success": True, "data": result}
+    except httpx.HTTPStatusError as e:
+        logger.error(f"출고지 조회 실패: {str(e)}", exc_info=True)
+        raise HTTPException(status_code=e.response.status_code, detail=str(e))
     except Exception as e:
         logger.error(f"출고지 조회 실패: {str(e)}", exc_info=True)
         raise HTTPException(status_code=500, detail=str(e))
@@ -378,6 +394,15 @@ async def update_outbound_shipping_center(
         )
         
         return {"success": True, "data": result}
+    except httpx.HTTPStatusError as e:
+        try:
+            detail = e.response.json()
+            if isinstance(detail, dict) and "message" in detail:
+                detail = detail.get("message", detail)
+        except Exception:
+            detail = e.response.text or str(e)
+        logger.error(f"출고지 수정 실패: {e.response.status_code} {detail}", exc_info=True)
+        raise HTTPException(status_code=e.response.status_code, detail=detail)
     except Exception as e:
         logger.error(f"출고지 수정 실패: {str(e)}", exc_info=True)
         raise HTTPException(status_code=500, detail=str(e))

@@ -1,24 +1,86 @@
-/* ProductList 전용 스타일 */
-.product-table-image {
-  width: 60px;
-  height: 60px;
-  object-fit: cover;
-  border-radius: 4px;
-  background-color: #f5f5f5;
+/* ProductList - 상품 목록 전용 스타일 */
+
+/* 헤더 우측 아이콘 (별, 폴더, 더보기) */
+.product-list-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 0;
 }
 
-.no-image {
-  color: rgba(0, 0, 0, 0.25);
+.product-list-header-icon {
+  cursor: pointer;
+  color: #c0c1c6;
+  font-size: 14px;
+  padding: 8px 12px;
+  transition: all 0.2s ease;
+  position: relative;
 }
 
-.product-link {
-  color: #3F72F0;
+.product-list-header-icon:hover {
+  color: #6C6F7A;
+}
+
+.product-list-header-icon:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 1px;
+  height: 16px;
+  background: #d9d9d9;
+}
+
+/* 등록상태 라디오 */
+.product-list-status-radio {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.product-list-status-radio .ant-radio-wrapper {
+  margin-right: 0;
+}
+
+.product-list-btn-search-option {
+  border-color: #d9d9d9 !important;
+  color: rgba(0, 0, 0, 0.85) !important;
+  background-color: #ffffff !important;
+}
+
+/* 테이블 */
+.product-list-page .product-list-data-table.data-table-container {
+  flex: 1;
+  min-height: 0;
+}
+
+/* 상품명: 호버 시 손가락 커서 + 밑줄 */
+.product-list-product-name {
+  cursor: pointer;
   text-decoration: none;
-  font-size: 12px;
+}
+.product-list-product-name:hover {
+  text-decoration: underline;
 }
 
-.product-link:hover {
-  text-decoration: underline;
+/* hover만 적용 (스트라이프 없음) */
+.product-list-page .product-list-data-table .data-table tbody tr:hover {
+  background-color: #e9eaef !important;
+}
+
+.product-list-page .product-list-data-table .data-table tbody tr:hover td {
+  background-color: #e9eaef !important;
+}
+
+.product-list-page .product-list-data-table .data-table tbody tr:hover td.column-fixed {
+  background-color: #e9eaef !important;
+}
+
+/* 스팸/삭제 버튼 호버 시 해당 행 배경 반전(강조) */
+.product-list-page .product-list-data-table .data-table tbody tr.product-list-row-action-hover td,
+.product-list-page .product-list-data-table .data-table tbody tr.product-list-row-action-hover td.column-fixed {
+  background-color: #e9eaef !important;
 }
 
 /* 상품 옵션 확장 시 첫 번째 자식 패딩 */
@@ -33,4 +95,30 @@
 
 .table-wrapper .data-table tbody tr.group-end-row:hover td {
   border-bottom: 2px solid #d9d9d9 !important;
+}
+
+/* 스팸등록/스팸해제 버튼 호버 - 라인색을 배경으로 반전 */
+.product-list-btn-spam {
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s;
+}
+.product-list-btn-spam:not(:disabled):hover {
+  background-color: #595959 !important;
+  border-color: #595959 !important;
+  color: #fff !important;
+}
+
+/* 삭제 버튼 호버 - 라인색을 배경으로 반전 */
+.product-list-btn-delete {
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s;
+}
+.product-list-btn-delete:not(:disabled):hover {
+  background-color: #595959 !important;
+  border-color: #595959 !important;
+  color: #fff !important;
+}
+
+/* 페이징 Total 문구 */
+.product-list-page .product-list-data-table .pagination-total {
+  font-size: 14px;
+  color: rgba(0, 0, 0, 0.65);
 }

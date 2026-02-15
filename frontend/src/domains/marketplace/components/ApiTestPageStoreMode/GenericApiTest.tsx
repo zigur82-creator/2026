@@ -3,15 +3,15 @@
  * 간단한 API 호출 테스트를 위한 범용 컴포넌트
  */
 import React, { useState } from 'react';
-import { Button, Space, message, Card, Input, Form, Typography, Divider, Spin } from 'antd';
-import { PlayCircleOutlined, ClearOutlined } from '@ant-design/icons';
+import { Button, Space, message, Card, Input, Form, Typography, Divider, Spin, Tooltip } from 'antd';
+import { PlayCircleOutlined, ClearOutlined, QuestionCircleOutlined } from '@ant-design/icons';
 import { apiClient } from '../../../../shared/api/client';
 import { createCoupangRequestHeaders } from '../../../../shared/utils/coupang';
 import { getBaseUrl } from './utils';
 import type { MarketplaceSetting } from '../../api/marketplaceSetting';
 import type { StoreDetail } from './types';
 
-const { Text, Title } = Typography;
+const { Text } = Typography;
 const { TextArea } = Input;
 
 interface GenericApiTestProps {
@@ -425,15 +425,21 @@ const GenericApiTest: React.FC<GenericApiTestProps> = ({
     <div style={{ padding: '24px', background: '#fff', borderRadius: '6px', border: '1px solid #d9d9d9' }}>
       {breadcrumb && (
         <div style={{ marginBottom: '16px' }}>
-          <Text type="secondary">{breadcrumb}</Text>
+          <Space align="center" size="small">
+            <Typography.Text>{breadcrumb}</Typography.Text>
+            {description && (
+              <Tooltip
+                title={description}
+                styles={{ 
+                  root: { maxWidth: '400px' },
+                  body: { padding: '8px 24px', lineHeight: '1.6' }
+                }}
+              >
+                <QuestionCircleOutlined style={{ color: '#999', cursor: 'help' }} />
+              </Tooltip>
+            )}
+          </Space>
         </div>
-      )}
-      
-      <Title level={4}>{apiName}</Title>
-      {description && (
-        <Text type="secondary" style={{ display: 'block', marginBottom: '16px' }}>
-          {description}
-        </Text>
       )}
 
       <Divider />
@@ -489,19 +495,21 @@ const GenericApiTest: React.FC<GenericApiTestProps> = ({
         )}
 
         <Form.Item>
-          <Space>
-            <Button
-              type="primary"
-              icon={<PlayCircleOutlined />}
-              onClick={handleTest}
-              loading={loading}
-            >
-              API 호출
-            </Button>
-            <Button icon={<ClearOutlined />} onClick={handleClear}>
-              초기화
-            </Button>
-          </Space>
+          <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+            <Space>
+              <Button
+                type="primary"
+                icon={<PlayCircleOutlined />}
+                onClick={handleTest}
+                loading={loading}
+              >
+                API 호출
+              </Button>
+              <Button icon={<ClearOutlined />} onClick={handleClear}>
+                초기화
+              </Button>
+            </Space>
+          </div>
         </Form.Item>
       </Form>
 

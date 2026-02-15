@@ -1,4 +1,6 @@
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+import { ConfigProvider } from 'antd';
+import koKR from 'antd/locale/ko_KR';
 import loadable from '@loadable/component';
 import SchedulerList from './domains/product/components/SchedulerList';
 import CrawlingHistory from './domains/product/components/CrawlingHistory';
@@ -10,8 +12,9 @@ import MarketplaceList from './domains/marketplace/components/MarketplaceList';
 import CrawlingSiteList from './domains/product/components/CrawlingSiteList';
 import SellerDashboard from './domains/seller/components/SellerDashboard';
 import MarketplaceSettingList from './domains/marketplace/components/MarketplaceSettingList';
-import ApiTestPage from './domains/marketplace/components/ApiTestPage';
+import ApiDocsPage from './domains/marketplace/components/ApiDocsPage';
 import StoreProductRegistration from './domains/marketplace/components/StoreProductRegistration';
+import EqProcessManagePage from './domains/system/components/EqProcessManagePage';
 import SubscriptionPlanList from './domains/payment/components/SubscriptionPlanList';
 import PaymentList from './domains/payment/components/PaymentList';
 import DefaultLayout from './layouts/DefaultLayout';
@@ -67,7 +70,8 @@ const ProductList = loadable(() => import('./domains/product/components/ProductL
 
 function App() {
   return (
-    <Router>
+    <ConfigProvider locale={koKR}>
+      <Router>
       <Routes>
         {/* 인증 페이지 (AuthLayout 사용) */}
         <Route path="/login" element={<Login />} />
@@ -105,10 +109,10 @@ function App() {
                   } 
                 />
                 <Route 
-                  path="/sellers/api-test" 
+                  path="/sellers/apidocs" 
                   element={
-                    <ProtectedRoute pagePath="/sellers/api-test">
-                      <ApiTestPage />
+                    <ProtectedRoute pagePath="/sellers/apidocs">
+                      <ApiDocsPage />
                     </ProtectedRoute>
                   } 
                 />
@@ -200,6 +204,14 @@ function App() {
                     </ProtectedRoute>
                   } 
                 />
+                <Route
+                  path="/admin/equipment/process"
+                  element={
+                    <ProtectedRoute pagePath="/admin/equipment/process" fallbackPath="/products">
+                      <EqProcessManagePage />
+                    </ProtectedRoute>
+                  }
+                />
                 <Route path="/admin/crawling-scheduler" element={<Navigate to="/admin/scheduler" replace />} />
                 <Route path="/admin/crawling/jobs" element={<Navigate to="/admin/scheduler" replace />} />
                 <Route path="/admin/crawling" element={<Navigate to="/admin/scheduler" replace />} />
@@ -210,6 +222,7 @@ function App() {
         />
       </Routes>
     </Router>
+    </ConfigProvider>
   );
 }
 
