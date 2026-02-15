@@ -117,8 +117,27 @@
   color: #fff !important;
 }
 
-/* 페이징 Total 문구 */
-.product-list-page .product-list-data-table .pagination-total {
-  font-size: 14px;
+/* 무한 스크롤: 센티넬(보이면 다음 페이지 요청) */
+.product-list-infinite-wrapper {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
+.product-list-sentinel {
+  height: 1px;
+  width: 100%;
+  pointer-events: none;
+  visibility: hidden;
+}
+
+.product-list-load-more {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 12px;
+  font-size: 13px;
   color: rgba(0, 0, 0, 0.65);
 }

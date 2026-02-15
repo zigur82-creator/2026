@@ -3489,22 +3489,26 @@ def _normalize_coupang_items_for_api(data: dict) -> dict:
     return result
 
 
-def _default_value_for_mandatory_attribute(meta_attr: Dict[str, Any]) -> str:
+def _default_value_for_mandatory_attribute(meta_attr: Dict[str, Any], item_index: int = 0) -> str:
     """
     카테고리 메타의 필수 속성(attributeTypeName)에 대한 안전한 기본값.
     쿠팡 가이드: 필수 옵션은 반드시 입력, 값은 '단일상품', '1개' 등으로 채워 등록 가능.
+    item_index: 아이템 순서(0부터). 색상/사이즈 등은 아이템별로 서로 다른 값 사용해 "중복된 옵션값이 있습니다" 방지.
     """
     if not meta_attr or not isinstance(meta_attr, dict):
         return "상세페이지 참조"
-    # attributeValueList 첫 값 사용 (카테고리에서 허용하는 값)
-    value_list = meta_attr.get("attributeValueList") or []
-    if value_list and isinstance(value_list, list) and len(value_list) > 0:
-        first = value_list[0] if isinstance(value_list[0], dict) else None
-        if first:
-            v = first.get("attributeValueName") or first.get("attributeValue")
-            if v and str(v).strip():
-                return str(v).strip()
+    # attributeValueList 첫 값 사용 (카테고리에서 허용하는 값) — 단, 색상/사이즈 계열은 item_index로 구분
     name = (meta_attr.get("attributeTypeName") or "").strip()
+    is_color_like = "색상" in name or "색상계열" in name
+    is_size_like = "사이즈" in name or "치수" in name or "크기" in name
+    if not (is_color_like or is_size_like):
+        value_list = meta_attr.get("attributeValueList") or []
+        if value_list and isinstance(value_list, list) and len(value_list) > 0:
+            first = value_list[0] if isinstance(value_list[0], dict) else None
+            if first:
+                v = first.get("attributeValueName") or first.get("attributeValue")
+                if v and str(v).strip():
+                    return str(v).strip()
     basic_unit = (meta_attr.get("basicUnit") or "").strip()
     usable_units = meta_attr.get("usableUnits") or []
     if isinstance(usable_units, list) and len(usable_units) > 0 and isinstance(usable_units[0], str):
@@ -3522,10 +3526,9 @@ def _default_value_for_mandatory_attribute(meta_attr: Dict[str, Any]) -> str:
         return f"1{unit}" if unit else "1개입"
     if "개당용량" in name or "용량" in name:
         return f"1{unit}" if unit else "1ml"
-    if "색상" in name or "색상계열" in name:
-        return "단일"
-    if "사이즈" in name or "치수" in name or "크기" in name:
-        return "단일"
+    # 색상/사이즈 계열: 아이템별로 서로 다른 값 (쿠팡 "중복된 옵션값이 있습니다" 방지)
+    if is_color_like or is_size_like:
+        return "단일" if item_index <= 0 else f"옵션{item_index + 1}"
     if "소재" in name or "재질" in name:
         return "상세페이지 참조"
     if unit:
@@ -3551,7 +3554,7 @@ def _fill_mandatory_attributes_from_category_meta(
     items = coupang_product_data.get("items") or []
     if not isinstance(items, list):
         return
-    for item in items:
+    for idx, item in enumerate(items):
         if not isinstance(item, dict):
             continue
         existing = item.get("attributes") or []
@@ -3563,11 +3566,11 @@ def _fill_mandatory_attributes_from_category_meta(
             name = (meta_attr.get("attributeTypeName") or "").strip()
             if not name or name in existing_names:
                 continue
-            value = _default_value_for_mandatory_attribute(meta_attr)
+            value = _default_value_for_mandatory_attribute(meta_attr, item_index=idx)
             existing.append({"attributeTypeName": name, "attributeValueName": value})
             existing_names.add(name)
             added = True
-            logger.info(f"[필수옵션보정] attributeTypeName={name}, attributeValueName={value}")
+            logger.info(f"[필수옵션보정] item[{idx}] attributeTypeName={name}, attributeValueName={value}")
         if added:
             item["attributes"] = existing
 

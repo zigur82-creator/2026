@@ -1,8 +1,8 @@
 /**
- * 상품 목록 컴포넌트 - eqprocess 스타일 UI (페이지네이션)
+ * 상품 목록 컴포넌트 - eqprocess 스타일 UI (무한 스크롤)
  */
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
-import { Select, Input, Button, Radio } from 'antd';
+import { Select, Input, Button, Radio, Spin } from 'antd';
 import type { SelectProps } from 'antd';
 import {
   SearchOutlined,
@@ -81,11 +81,21 @@ interface SearchCategoryItem {
 export default function ProductList() {
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [pagination, setPagination] = useState({ limit: PAGE_SIZE, offset: 0 });
   const [totalCount, setTotalCount] = useState(0);
+  const [lastLoadedPage, setLastLoadedPage] = useState(0);
+  const [pageToLoad, setPageToLoad] = useState(1);
+  const [hasMore, setHasMore] = useState(true);
   const [sortBy, setSortBy] = useState('CrawledAt');
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc' | null>('desc');
+  const sentinelRef = useRef<HTMLDivElement>(null);
+  const lastLoadedPageRef = useRef(0);
+  const hasMoreRef = useRef(true);
+  const loadingRef = useRef(false);
+  lastLoadedPageRef.current = lastLoadedPage;
+  hasMoreRef.current = hasMore;
+  loadingRef.current = loading || loadingMore;
   // 등록상태 라디오: 전체 | 미등록 | 등록대기 | 등록완료 | 스팸처리
   const [statusTab, setStatusTab] = useState<'all' | RegistrationStatusDisplay>('all');
   // 옵션 확장 상태 관리 (제품 ID를 키로 사용)
@@ -113,7 +123,8 @@ export default function ProductList() {
 
   const searchQueryDebounced = useDebouncedCallback((value: string) => {
     setSearchQuery(value);
-    setPagination((p) => ({ ...p, offset: 0 }));
+    setPageToLoad(1);
+    setLastLoadedPage(0);
   }, 500);
 
   useEffect(() => {
@@ -268,19 +279,22 @@ export default function ProductList() {
     }
   };
 
-  // 데이터 로드
+  // 데이터 로드 (무한 스크롤: pageToLoad 1이면 교체, 2+면 추가)
   useEffect(() => {
+    if (pageToLoad < 1) return;
     let cancelled = false;
+    const isInitial = pageToLoad === 1;
+    if (isInitial) setLoading(true);
+    else setLoadingMore(true);
+    setError(null);
+
     const load = async () => {
-      setLoading(true);
-      setError(null);
       try {
         const apiSortBy = !mergeEnabled ? 'ProductName' : sortBy;
         const apiSortOrder = !mergeEnabled ? 'asc' : (sortOrder || 'desc');
-        const pageNum = Math.floor(pagination.offset / PAGE_SIZE) + 1;
 
         const response = await productApi.getProducts({
-          page: pageNum,
+          page: pageToLoad,
           page_size: PAGE_SIZE,
           search: searchQuery || undefined,
           sort_by: apiSortBy,
@@ -289,33 +303,59 @@ export default function ProductList() {
 
         if (cancelled) return;
 
-        setTotalCount(response.data.total_count);
+        const items = response.data.items;
+        const total = response.data.total_count;
+        setTotalCount(total);
 
         if (mergeEnabled) {
-          const resultProducts = mergeSimilarProducts(response.data.items);
-          setProducts(resultProducts);
-          setSimilarityGroups(new Map());
+          const merged = mergeSimilarProducts(items);
+          if (isInitial) {
+            setProducts(merged);
+            setSimilarityGroups(new Map());
+          } else {
+            setProducts((prev) => [...prev, ...merged]);
+          }
         } else {
-          const groupMap = analyzeSimilarityGroups(response.data.items);
-          setProducts(response.data.items);
-          setSimilarityGroups(groupMap);
+          const groupMap = analyzeSimilarityGroups(items);
+          if (isInitial) {
+            setProducts(items);
+            setSimilarityGroups(groupMap);
+          } else {
+            setProducts((prev) => [...prev, ...items]);
+            setSimilarityGroups((prev) => {
+              const next = new Map(prev);
+              items.forEach((p) => {
+                const g = groupMap.get(p.id);
+                if (g != null) next.set(p.id, g);
+              });
+              return next;
+            });
+          }
         }
+
+        setLastLoadedPage(pageToLoad);
+        setHasMore(items.length === PAGE_SIZE && total > pageToLoad * PAGE_SIZE);
       } catch (err: any) {
         if (!cancelled) {
           console.error('[ProductList] 상품 로드 에러:', err);
           setError(err.message || '상품 목록을 불러오는데 실패했습니다.');
         }
       } finally {
-        if (!cancelled) setLoading(false);
+        if (!cancelled) {
+          setLoading(false);
+          setLoadingMore(false);
+          setPageToLoad(0);
+        }
       }
     };
     load();
     return () => { cancelled = true; };
-  }, [pagination.offset, pagination.limit, sortBy, sortOrder, mergeEnabled, searchQuery]);
+  }, [pageToLoad, sortBy, sortOrder, mergeEnabled, searchQuery]);
 
   const loadProductsRef = useRef<() => void>(() => {});
   loadProductsRef.current = () => {
-    setPagination((p) => ({ ...p, offset: 0 }));
+    setPageToLoad(1);
+    setLastLoadedPage(0);
   };
 
   // 쿠팡 등록/재등록 성공 시 /products 상태 갱신
@@ -325,10 +365,21 @@ export default function ProductList() {
     return () => window.removeEventListener('products:invalidate', handler);
   }, []);
 
-  const handlePageChange = (page: number) => {
-    setPagination({ limit: PAGE_SIZE, offset: (page - 1) * PAGE_SIZE });
-    setExpandedOptions(new Set());
-  };
+  // 무한 스크롤: 센티넬이 보이면 다음 페이지 로드
+  useEffect(() => {
+    const el = sentinelRef.current;
+    if (!el) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (!entries[0]?.isIntersecting || !hasMoreRef.current || loadingRef.current) return;
+        const next = lastLoadedPageRef.current + 1;
+        setPageToLoad((p) => (p >= 1 ? p : next));
+      },
+      { root: null, rootMargin: '200px', threshold: 0 }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
 
   /** 상품 삭제 */
   const handleDelete = useCallback(async (productId: number, productName?: string) => {
@@ -523,7 +574,8 @@ export default function ProductList() {
     };
     setSortBy(fieldMap[field] || field);
     setSortOrder(order);
-    setPagination((p) => ({ ...p, offset: 0 }));
+    setPageToLoad(1);
+    setLastLoadedPage(0);
   };
 
   const getSortField = () => {
@@ -548,7 +600,8 @@ export default function ProductList() {
     if (label === 'merge_enabled') {
       setMergeEnabled(value === 'Y');
     }
-    setPagination((p) => ({ ...p, offset: 0 }));
+    setPageToLoad(1);
+    setLastLoadedPage(0);
   };
 
   const dropdownMenu = [
@@ -577,7 +630,7 @@ export default function ProductList() {
       width: 60,
       align: 'center',
       fixed: 'left',
-      render: (_, __, index) => <span>{pagination.offset + index + 1}</span>,
+      render: (_, __, index) => <span>{index + 1}</span>,
     },
     {
       key: 'site_name',
@@ -703,8 +756,6 @@ export default function ProductList() {
     },
   ];
 
-  const currentPage = Math.floor(pagination.offset / PAGE_SIZE) + 1;
-
   return (
     <SearchTablePageLayout
       className="product-list-page"
@@ -765,7 +816,8 @@ export default function ProductList() {
               onChange={(e) => setSearchValue(e.target.value)}
               onPressEnter={() => {
                 setSearchQuery(searchValue);
-                setPagination((p) => ({ ...p, offset: 0 }));
+                setPageToLoad(1);
+                setLastLoadedPage(0);
               }}
               style={{ width: 300 }}
               prefix={<SearchOutlined style={{ color: '#bfbfbf' }} />}
@@ -774,7 +826,8 @@ export default function ProductList() {
         </CollapsibleSearchOptions>
       }
     >
-      <DataTable<Product>
+      <div className="product-list-infinite-wrapper">
+          <DataTable<Product>
             className="product-list-data-table"
             columns={columns}
             dataSource={filteredProducts}
@@ -784,13 +837,6 @@ export default function ProductList() {
               field: getSortField(),
               order: sortOrder,
               onChange: handleSort,
-            }}
-            pagination={{
-              current: currentPage,
-              pageSize: PAGE_SIZE,
-              total: totalCount,
-              onChange: handlePageChange,
-              showTotal: (total) => `Total: ${total}`,
             }}
             onRow={(record, index) => {
               const isExpanded = expandedOptions.has(record.id);
@@ -808,6 +854,13 @@ export default function ProductList() {
               return { className: classNames.join(' ') };
             }}
           />
+          <div ref={sentinelRef} className="product-list-sentinel" aria-hidden="true" />
+          {loadingMore && (
+            <div className="product-list-load-more">
+              <Spin size="small" /> <span>더 불러오는 중...</span>
+            </div>
+          )}
+      </div>
     </SearchTablePageLayout>
   );
 }
